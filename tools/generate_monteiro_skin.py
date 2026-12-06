@@ -423,7 +423,7 @@ def home():
                 label(104, 0, pill - 130, pill_height, "$INFO[ListItem.Label]", "font14", ON_FOCUS if focused else TEXT, visible=condition)]
     tiles = home_row(9000, left, top, tile, tile, gap, count, tile_parts, (9100, 9200, HOME_ITEMS))
     pills = home_row(9200, left, top + tile + row_gap, pill, pill_height, gap, len(SHORTCUTS), pill_parts, (9000, "noop", SHORTCUTS))
-    # Wi-Fi, settings and power at the top right. Up from the tiles goes to power, the nearest to the clock.
+    # Bluetooth, Wi-Fi, settings and power at the top right, and the clock at the top left. Up from the tiles goes to power.
     top_buttons = (round_button(9103, 1520, 44, BLUETOOTH_ICON, BLUETOOTH_ACTION, fallback="bluetooth.png", nav={"down": 9000, "left": "noop", "right": 9102},
                                 visible="%s | %s" % (BLUETOOTH, LIBREELEC))
                    + round_button(9102, 1616, 44, WIFI_ICON, WIFI_ACTION, fallback="wifi.png", nav={"down": 9000, "left": 9103, "right": 9101})
@@ -434,8 +434,7 @@ def home():
         image(0, 0, 1920, 1080, "white.png", BG),
         image(0, 0, 1920, 1080, "fanart.jpg", "40FFFFFF"),
         image(0, 0, 1920, 1080, "shade.png", "E60E0F11"),
-        image(64, 48, 64, 64, "logo.png"),
-        label(964, 44, 520, 72, "$INFO[System.Time]", "font45", TEXT2, align="right"),
+        label(64, 44, 520, 72, "$INFO[System.Time]", "font45", TEXT2),
         tiles,
         pills,
         label(left, 990, width, 40, "$INFO[System.Date]", "font12", TEXT3, align="center"),
