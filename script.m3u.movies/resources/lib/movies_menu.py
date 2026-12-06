@@ -1,8 +1,9 @@
 """Background service that opens Easy Movie from the Movies and TV shows entries of the main menu.
 
-It also runs the torrent engine: unfinished downloads resume when Kodi starts, and the engine stops with Kodi. It
-keeps the files picked from torrents, as episodes of a season pack, downloading alone once their metadata arrives. And
-it downloads the direct links of the catalog, so they go on after Easy Movie closes.
+It also runs the torrent engine: unfinished downloads resume when Kodi starts, and the engine stops with Kodi. When the
+drive of a download folder goes away, the downloads there wait for it, and go on when it returns. It keeps the files
+picked from torrents, as episodes of a season pack, downloading alone once their metadata arrives. And it downloads the
+direct links of the catalog, so they go on after Easy Movie closes.
 """
 
 import os
@@ -14,7 +15,7 @@ import xbmcaddon
 import xbmcgui
 import xbmcvfs
 
-from resources.lib import direct, torrents
+from resources.lib import direct, drives, torrents
 
 
 ADDON_ID = "script.m3u.movies"
@@ -29,8 +30,10 @@ ENTRIES = {
 POLL_SECONDS = 0.2
 # The videos screen counts as opened from the menu only when it appears this soon after leaving it.
 MENU_SECONDS = 3
-# Seconds between checks of the files picked from torrents.
-PICKS_SECONDS = 15
+# Seconds between checks of the drives of the download folders. The files picked from torrents are checked every few
+# of them.
+CHECK_SECONDS = 5
+PICKS_EVERY = 3
 
 
 class Monitor(xbmc.Monitor):
@@ -47,50 +50,93 @@ class Monitor(xbmc.Monitor):
 
 
 def downloads_engine():
-    """The torrent engine when there are saved downloads to resume, or None."""
     addon = xbmcaddon.Addon(ADDON_ID)
-    data_path = os.path.join(xbmcvfs.translatePath(addon.getAddonInfo("profile")), "torrest")
-    folder = addon.getSetting("download_folder")
-    saved = os.path.join(data_path, "torrents")
-    if not folder or not os.path.isdir(saved) or not os.listdir(saved):
-        return None
-    return torrents.Engine(addon.getAddonInfo("path"), data_path, android=xbmc.getCondVisibility("System.Platform.Android"))
+    return torrents.Engine(addon.getAddonInfo("path"),
+                           os.path.join(xbmcvfs.translatePath(addon.getAddonInfo("profile")), "torrest"),
+                           android=xbmc.getCondVisibility("System.Platform.Android"))
 
 
-def resume_downloads():
-    addon = xbmcaddon.Addon(ADDON_ID)
-    engine = downloads_engine()
-    if engine and addon.getSettingBool("resume_downloads"):
-        try:
-            engine.start(addon.getSetting("download_folder"), {"max_upload_rate": max(addon.getSettingInt("upload_limit"), 0) * 1024})
-        except torrents.EngineError as error:
-            xbmc.log("Easy Movie: could not resume downloads: %s" % error, xbmc.LOGWARNING)
+def notify(addon, string_id, *arguments):
+    xbmcgui.Dialog().notification("Easy Movie", addon.getLocalizedString(string_id).format(*arguments),
+                                  addon.getAddonInfo("icon"), 6000)
 
 
 def stop_downloads():
     """Stop the engine, whoever started it, so the downloads are saved before Kodi quits."""
-    addon = xbmcaddon.Addon(ADDON_ID)
-    data_path = os.path.join(xbmcvfs.translatePath(addon.getAddonInfo("profile")), "torrest")
-    torrents.Engine(addon.getAddonInfo("path"), data_path).stop()
+    downloads_engine().stop()
 
 
-def picked_files():
-    """Download the files picked from torrents and stop the others, as the metadata of a torrent arrives after Easy
-    Movie closed. See torrents.read_picks."""
+def downloads():
+    """Run the torrent engine along with Kodi.
+
+    Unfinished downloads resume when Kodi starts. When the drive of a download folder goes away, the engine starts
+    again without the downloads there, which Torrest would otherwise go on with in the memory of the device, and when it
+    returns, again with them. Easy Movie may have started the engine on another folder meanwhile. The files picked from
+    torrents download alone as their metadata arrives, after Easy Movie closed. See torrents.read_picks."""
     addon = xbmcaddon.Addon(ADDON_ID)
-    profile = xbmcvfs.translatePath(addon.getAddonInfo("profile"))
-    path = os.path.join(profile, "picks.json")
-    engine = torrents.Engine(addon.getAddonInfo("path"), os.path.join(profile, "torrest"))
+    picks_path = os.path.join(xbmcvfs.translatePath(addon.getAddonInfo("profile")), "picks.json")
+    engine = downloads_engine()
     monitor = xbmc.Monitor()
-    while not monitor.waitForAbort(PICKS_SECONDS):
-        picks = torrents.read_picks(path)
-        if not picks or not engine.running():
-            continue
-        for info_hash, pick in picks.items():
-            try:
-                engine.apply_picks(info_hash, pick)
-            except torrents.EngineError as error:
-                xbmc.log("Easy Movie: could not apply the files picked from %s: %s" % (info_hash, error), xbmc.LOGWARNING)
+    # The engine should run as soon as the download folder can take files.
+    wanted = addon.getSettingBool("resume_downloads") and bool(engine.saved(engine.torrents_path) or engine.held())
+    # Downloads whose files could not be moved, which do not start the engine again.
+    stuck = set()
+    # The folder that a notification said is gone, until the downloads go on.
+    told = None
+    checks = 0
+    while not monitor.abortRequested():
+        try:
+            running = engine.running()
+            if running:
+                wanted = False
+            lost, ready = engine.lost(), engine.ready()
+            if running and (set(lost) - stuck or set(ready) - stuck):
+                # Started again, the engine loads the downloads whose folder is there, and only those.
+                engine.stop()
+                running, wanted = False, True
+                if set(lost) - stuck:
+                    told = sorted(set(lost.values()))[0]
+                    notify(addon, 30389, told)
+            if wanted and not running:
+                addon = xbmcaddon.Addon(ADDON_ID)
+                folder = addon.getSetting("download_folder")
+                if not folder:
+                    wanted = False
+                elif not drives.available(folder):
+                    if told != folder:
+                        told = folder
+                        notify(addon, 30389, folder)
+                else:
+                    wanted = False
+                    try:
+                        engine.start(folder, {"max_upload_rate": max(addon.getSettingInt("upload_limit"), 0) * 1024})
+                    except torrents.FolderUnavailable:
+                        wanted = True
+                    except torrents.EngineError as error:
+                        xbmc.log("Easy Movie: could not start the downloads: %s" % error, xbmc.LOGWARNING)
+                    else:
+                        running = True
+                        stuck = set(engine.lost()) | set(engine.ready())
+                        # Said once all of the downloads that waited go on.
+                        if (told or set(ready) - stuck) and not engine.held():
+                            notify(addon, 30390)
+                        told = None
+            if running and checks % PICKS_EVERY == 0:
+                apply_picks(engine, picks_path)
+        except Exception as error:
+            xbmc.log("Easy Movie: downloads check failed: %s" % error, xbmc.LOGWARNING)
+        checks += 1
+        if monitor.waitForAbort(CHECK_SECONDS):
+            break
+
+
+def apply_picks(engine, path):
+    """Download the files picked from torrents and stop the others."""
+    for info_hash, pick in torrents.read_picks(path).items():
+        try:
+            engine.apply_picks(info_hash, pick)
+        except torrents.EngineError as error:
+            xbmc.log("Easy Movie: could not apply the files picked from %s: %s" % (info_hash, error), xbmc.LOGWARNING)
 
 
 def direct_downloads():
@@ -109,9 +155,8 @@ def direct_downloads():
 
 
 def run():
-    threading.Thread(target=resume_downloads, daemon=True).start()
+    threading.Thread(target=downloads, daemon=True).start()
     threading.Thread(target=direct_downloads, daemon=True).start()
-    threading.Thread(target=picked_files, daemon=True).start()
     try:
         watch_menu()
     finally:

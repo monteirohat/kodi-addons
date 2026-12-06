@@ -2,6 +2,10 @@
 
 Easy Movie ships the Torrest executable of each platform in resources/bin. Running it as its own process keeps
 Kodi up if the engine fails. Free of Kodi imports, so the caller passes the folders to use.
+
+Torrest saves each download in its torrents folder, with the folder its files go to. When the drive of that folder is
+gone, Torrest would create the folder again, in the memory or on the card of the device, and download there. So before
+it starts, the downloads whose folder is gone are moved aside, to the held folder, and they come back when it returns.
 """
 
 import json
@@ -16,6 +20,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from resources.lib import drives
+
 
 PORT = 61235
 # Seconds to wait for Torrest to answer after it starts, and to stop before it is killed.
@@ -29,6 +35,87 @@ FINISHED_STATES = {4, 5}
 
 class EngineError(Exception):
     """Torrest could not start, or refused a request. The message explains why."""
+
+
+class FolderUnavailable(EngineError):
+    """The download folder cannot take files now, as on a drive that is unplugged."""
+
+    def __init__(self, folder):
+        super().__init__("folder not available: " + folder)
+        self.folder = folder
+
+
+def bdecode(data, start=0):
+    """Decode bencoded data, the format of torrent files. Returns the value and where it ends. Keys and strings stay
+    bytes."""
+    kind = data[start:start + 1]
+    if kind == b"i":
+        end = data.index(b"e", start)
+        return int(data[start + 1:end]), end + 1
+    if kind in (b"l", b"d"):
+        values, position = [], start + 1
+        while data[position:position + 1] != b"e":
+            if position >= len(data):
+                raise ValueError("bencoded data ends early")
+            value, position = bdecode(data, position)
+            values.append(value)
+        if kind == b"l":
+            return values, position + 1
+        return dict(zip(values[::2], values[1::2])), position + 1
+    colon = data.index(b":", start)
+    end = colon + 1 + int(data[start:colon])
+    if end > len(data):
+        raise ValueError("bencoded data ends early")
+    return data[colon + 1:end], end
+
+
+def text_of(value):
+    return value.decode("utf-8", "replace") if isinstance(value, bytes) else ""
+
+
+def read_saved(path):
+    """A download saved by Torrest, from one of its files: {"folder", "name", "size", "progress"}. folder is None for a
+    download that goes to the current download folder, as a magnet saved before its metadata, and progress is None
+    when it cannot be told. None when the file cannot be read."""
+    try:
+        with open(path, "rb") as source:
+            data = source.read()
+    except OSError:
+        return None
+    if path.endswith(".magnet"):
+        # Torrest writes the length of the link, then the link.
+        link = data[data.find(b"magnet:"):].decode("utf-8", "replace").strip()
+        name = urllib.parse.parse_qs(urllib.parse.urlsplit(link).query).get("dn")
+        return {"folder": None, "name": name[0] if name else "", "size": 0, "progress": None}
+    try:
+        value = bdecode(data)[0]
+    except (ValueError, IndexError):
+        return None
+    if not isinstance(value, dict):
+        return None
+    info = value.get(b"info") if isinstance(value.get(b"info"), dict) else {}
+    files = info.get(b"files") if isinstance(info.get(b"files"), list) else [{b"length": info.get(b"length", 0)}]
+    lengths = [item.get(b"length", 0) if isinstance(item, dict) else 0 for item in files]
+    # Files of priority 0 are not downloaded, as the episodes of a pack that were not picked.
+    priorities = value.get(b"file_priority") or []
+    wanted = [index for index in range(len(lengths)) if index >= len(priorities) or priorities[index] > 0]
+    size = sum(lengths[index] for index in wanted)
+    # The resume data has a byte for each piece of the torrent, whose lowest bit tells that the piece was downloaded.
+    progress = None
+    pieces, piece_length = value.get(b"pieces"), info.get(b"piece length")
+    if isinstance(pieces, bytes) and pieces and piece_length:
+        offsets = [0]
+        for length in lengths:
+            offsets.append(offsets[-1] + length)
+        needed = set()
+        for index in wanted:
+            if lengths[index]:
+                needed.update(range(offsets[index] // piece_length,
+                                    min((offsets[index] + lengths[index] - 1) // piece_length + 1, len(pieces))))
+        if needed:
+            progress = sum(pieces[piece] & 1 for piece in needed) * 100 // len(needed)
+    return {"folder": text_of(value.get(b"save_path")) or None, "name": text_of(info.get(b"name")), "size": size,
+            "progress": progress}
 
 
 # Picks: the files picked from torrents of which only some files download, as episodes chosen one by one from a
@@ -93,6 +180,10 @@ class Engine:
     def __init__(self, addon_path, data_path, android=False, port=PORT):
         self.addon_path, self.data_path, self.android, self.port = addon_path, data_path, android, port
         self.base = "http://127.0.0.1:%d" % port
+        self.torrents_path = os.path.join(data_path, "torrents")
+        self.held_path = os.path.join(data_path, "held")
+        # Downloads read from their files, by path, with the time and size of the file read.
+        self.read_cache = {}
 
     # Process
 
@@ -123,11 +214,20 @@ class Engine:
             return False
 
     def start(self, download_path, settings=None):
-        """Start Torrest unless it already runs, then apply the settings. Returns True when it was started."""
+        """Start Torrest unless it already runs, then apply the settings. Returns True when it was started. Raises
+        FolderUnavailable when the download folder cannot take files, as when its drive is unplugged."""
+        if not drives.available(download_path):
+            raise FolderUnavailable(download_path)
         if self.running():
             self.configure(download_path, settings)
             return False
         os.makedirs(self.data_path, exist_ok=True)
+        if self.processes():
+            # A Torrest that no longer answers, as one still saving its torrents as it quits.
+            self.stop()
+        # Torrest creates its download folder as it starts, and quits when it cannot, so it starts on this one.
+        self.preset(download_path)
+        self.hold()
         command = [self.executable(), "--port", str(self.port), "--settings", os.path.join(self.data_path, "settings.json"),
                    "--log-path", os.path.join(self.data_path, "torrest.log"), "--log-level", "WARNING"]
         options = {"cwd": self.data_path, "stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL,
@@ -152,14 +252,145 @@ class Engine:
         raise EngineError("Torrest did not answer")
 
     def stop(self):
-        """Ask Torrest to save its torrents and quit."""
+        """Ask Torrest to save its torrents and quit, and wait until it has. Torrest stops answering before it ends,
+        while it saves its torrents, so where the processes can be listed, they are waited for, and killed when they
+        take too long."""
         try:
             self.request("PUT", "/shutdown", timeout=5)
         except EngineError:
-            return
+            pass
         deadline = time.time() + STOP_TIMEOUT
-        while time.time() < deadline and self.running():
-            time.sleep(0.5)
+        while time.time() < deadline and (self.running() or self.processes()):
+            time.sleep(0.3)
+        for process_id in self.processes():
+            try:
+                os.kill(process_id, 9)
+            except OSError:
+                pass
+
+    def processes(self):
+        """Ids of the Torrest processes on this port, read from /proc. Empty where there is none, as on Windows."""
+        found = []
+        try:
+            names = os.listdir("/proc")
+        except OSError:
+            return found
+        for name in names:
+            if not name.isdigit():
+                continue
+            try:
+                with open("/proc/%s/cmdline" % name, "rb") as source:
+                    parts = source.read().split(b"\0")
+            except OSError:
+                continue
+            if os.path.basename(parts[0]).startswith(b"torrest") and b"--port" in parts \
+                    and parts[parts.index(b"--port") + 1:][:1] == [str(self.port).encode()]:
+                found.append(int(name))
+        return found
+
+    def preset(self, download_path):
+        """Write the download folder in the settings file, which Torrest reads as it starts. Torrest writes the file
+        the first time it runs."""
+        path = os.path.join(self.data_path, "settings.json")
+        try:
+            with open(path, encoding="utf-8") as source:
+                current = json.load(source)
+        except (OSError, ValueError):
+            return
+        wanted = dict(current, download_path=download_path, torrents_path=self.torrents_path)
+        if wanted != current:
+            temporary = path + ".tmp"
+            with open(temporary, "w", encoding="utf-8") as target:
+                json.dump(wanted, target, indent=2)
+            os.replace(temporary, path)
+
+    # Downloads saved by Torrest, and those held while their folder is gone
+
+    def saved(self, path):
+        """Downloads saved in a folder of Torrest, by info hash, as read_saved gives them. A download saved with its
+        resume data is read from it, since that holds its folder."""
+        found = {}
+        try:
+            names = [os.path.splitext(name) for name in os.listdir(path)]
+        except OSError:
+            return found
+        for extension in (".fastresume", ".torrent", ".magnet"):
+            for info_hash, found_extension in names:
+                if found_extension == extension and info_hash not in found:
+                    saved = self.read(os.path.join(path, info_hash + extension))
+                    if saved:
+                        found[info_hash] = saved
+        return found
+
+    def read(self, path):
+        """read_saved, kept while the file does not change, since Torrest saves its downloads every few minutes."""
+        try:
+            stamp = os.stat(path)
+        except OSError:
+            return None
+        key = (stamp.st_mtime_ns, stamp.st_size)
+        cached = self.read_cache.get(path)
+        if cached and cached[0] == key:
+            return cached[1]
+        saved = read_saved(path)
+        self.read_cache[path] = (key, saved)
+        return saved
+
+    def move(self, info_hash, source, target):
+        os.makedirs(target, exist_ok=True)
+        for extension in (".torrent", ".fastresume", ".magnet"):
+            path = os.path.join(source, info_hash + extension)
+            if os.path.exists(path):
+                os.replace(path, os.path.join(target, info_hash + extension))
+
+    def hold(self):
+        """Move aside the saved downloads whose folder cannot take files, so Torrest does not load them, and bring
+        back the held downloads whose folder can again. Only while Torrest is stopped. A download that cannot be moved
+        stays where it is."""
+        moves = [(info_hash, self.torrents_path, self.held_path) for info_hash in self.lost()]
+        moves += [(info_hash, self.held_path, self.torrents_path) for info_hash in self.ready()]
+        for info_hash, source, target in moves:
+            try:
+                self.move(info_hash, source, target)
+            except OSError:
+                pass
+
+    def held(self):
+        """The held downloads, by info hash, but those added again since."""
+        try:
+            current = {os.path.splitext(name)[0] for name in os.listdir(self.torrents_path)}
+        except OSError:
+            current = set()
+        return {info_hash: saved for info_hash, saved in self.saved(self.held_path).items() if info_hash not in current}
+
+    def ready(self):
+        """Held downloads whose folder can take files again, by info hash, with their folder. Torrest loads them when
+        it starts again. One whose resume data cannot be read goes to the current download folder, so it is ready."""
+        return {info_hash: saved["folder"] for info_hash, saved in self.held().items()
+                if not saved["folder"] or drives.available(saved["folder"])}
+
+    def lost(self):
+        """Saved downloads whose folder is gone, by info hash, with their folder. Torrest should stop before it
+        downloads them in its place."""
+        return {info_hash: saved["folder"] for info_hash, saved in self.saved(self.torrents_path).items()
+                if saved["folder"] and not drives.available(saved["folder"])}
+
+    def waiting(self, running):
+        """Saved downloads that Torrest has not loaded, by info hash: the held ones, and all of them when Torrest is not
+        running."""
+        found = self.held()
+        if not running:
+            found.update(self.saved(self.torrents_path))
+        return found
+
+    def forget(self, info_hash):
+        """Take a held download, or a saved one while Torrest is stopped, off the list. Its files stay."""
+        for path in (self.held_path, self.torrents_path):
+            for extension in (".torrent", ".fastresume", ".magnet"):
+                try:
+                    os.remove(os.path.join(path, info_hash + extension))
+                except FileNotFoundError:
+                    pass
 
     # API
 
@@ -186,8 +417,10 @@ class Engine:
 
     def configure(self, download_path, settings=None):
         """Set the download folder and other settings, keeping the rest as they are."""
+        if not drives.available(download_path):
+            raise FolderUnavailable(download_path)
         current = self.request("GET", "/settings")
-        wanted = dict(current, download_path=download_path, torrents_path=os.path.join(self.data_path, "torrents"))
+        wanted = dict(current, download_path=download_path, torrents_path=self.torrents_path)
         wanted.update(settings or {})
         if wanted != current:
             self.request("PUT", "/settings", body=wanted)

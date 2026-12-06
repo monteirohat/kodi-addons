@@ -13,7 +13,7 @@ import xbmc
 import xbmcgui
 import xbmcvfs
 
-from resources.lib import cinemeta, direct, folders, github, m3u, movies_menu, probe, series, storage, stremio, torrents
+from resources.lib import cinemeta, direct, drives, folders, github, m3u, movies_menu, probe, series, storage, stremio, torrents
 from resources.lib.watcher import Watcher
 
 
@@ -1381,22 +1381,9 @@ class MainWindow(xbmcgui.WindowXML):
     def download(self, source, origin=None):
         """Send a torrent to Downloads. Returns True when it was added. origin is the catalog title it is for."""
         folder = ADDON.getSetting("download_folder") or choose_download_folder()
+        folder = folder and usable_folder(folder, size_bytes(source["size"]), source["size"] or "?")
         if not folder:
             return False
-        needed = size_bytes(source["size"])
-        while True:
-            free = free_space(folder)
-            if free is None or free >= max(needed, LOW_SPACE):
-                break
-            # Too little space: name the folder and what the torrent needs, and offer another folder.
-            if not xbmcgui.Dialog().yesno(TITLE, text(30314, folder, size_text(free), source["size"] or "?"),
-                                          nolabel=text(30040), yeslabel=text(30163)):
-                return False
-            chosen = choose_download_folder(folder)
-            # Kodi gives back the current folder when the browser is cancelled.
-            if not chosen or chosen == folder:
-                return False
-            folder = chosen
         file_index = source.get("file_idx")
         downloads = engine()
         busy(True)
@@ -1424,6 +1411,7 @@ class MainWindow(xbmcgui.WindowXML):
             xbmcgui.Dialog().ok(TITLE, text(30353))
             return False
         folder = ADDON.getSetting("download_folder") or choose_download_folder()
+        folder = folder and usable_folder(folder)
         if not folder:
             return False
         subfolder, name = direct.target_name(origin, source["url"], title)
@@ -2261,6 +2249,30 @@ def choose_download_folder(current=""):
     return folder
 
 
+def usable_folder(folder, needed=None, size="?"):
+    """The download folder, or another one chosen in its place when it cannot take files, as when its drive is
+    unplugged, or when it lacks the space for a download of needed bytes, whose size is written in size. None when no
+    folder is chosen."""
+    while True:
+        available = drives.available(folder)
+        if not available:
+            message, change = text(30384, folder), text(30163)
+        else:
+            free = free_space(folder) if needed is not None else None
+            if free is None or free >= max(needed, LOW_SPACE):
+                return folder
+            # Too little space: name the folder and what the download needs.
+            message, change = text(30314, folder, size_text(free), size), text(30163)
+        if not xbmcgui.Dialog().yesno(TITLE, message, nolabel=text(30040), yeslabel=change):
+            return None
+        current = folder if available else ""
+        chosen = choose_download_folder(current)
+        # Kodi gives back the current folder when the browser is cancelled.
+        if not chosen or chosen == current:
+            return None
+        folder = chosen
+
+
 def size_bytes(size):
     """Bytes of a size written as an addon writes it, as in "8.69 GB", or 0 when it cannot be read."""
     match = re.match(r"([\d.,]+)\s*([KMGT])i?B", size or "", re.IGNORECASE)
@@ -2286,6 +2298,9 @@ def direct_status(job):
     progress = int(done * 100 / total) if total else (100 if job["state"] == "finished" else 0)
     labels = {"queued": text(30351), "downloading": text(30183), "paused": text(30181), "finished": text(30182),
               "failed": text(30352, job.get("error") or "?")}
+    if job["state"] in ("queued", "downloading") and not drives.mounted(job["path"]):
+        # The service waits for the drive of its folder.
+        labels[job["state"]] = text(30387, os.path.dirname(job["path"]))
     parts = [text(30306), labels.get(job["state"], text(30351))]
     if job["state"] == "downloading" and job["rate"]:
         parts.append(rate_text(job["rate"]))
@@ -2323,11 +2338,23 @@ def download_status(torrent, free=None):
     return "  ·  ".join(parts), int(status.get("progress", 0)), state
 
 
+def held_status(saved, folder):
+    """Detail line, progress and state of a saved download that the engine has not loaded, for the list: one waiting
+    for its folder, as on a drive that is unplugged, or any while the engine is stopped. The progress is None when it
+    cannot be told."""
+    state = "finished" if saved["progress"] == 100 else "paused"
+    parts = [text(30182 if state == "finished" else 30181) if drives.available(folder) else text(30387, folder)]
+    if saved["size"]:
+        parts.append(size_text(saved["size"]))
+    return "  ·  ".join(parts), saved["progress"], state
+
+
 class DownloadsWindow(xbmcgui.WindowXMLDialog):
     """Torrent downloads: add a magnet link or a .torrent file, choose the folder, and follow the list.
 
     Each row has a key: the info hash of a torrent, "file:<info hash>:<file id>" for a file picked from a torrent, as
-    an episode of a season pack, or "direct:<job id>" for a direct link."""
+    an episode of a season pack, "held:<info hash>" for a torrent that the engine has not loaded, as one waiting for
+    the drive of its folder, or "direct:<job id>" for a direct link."""
 
     def onInit(self):
         self.closed = False
@@ -2339,22 +2366,47 @@ class DownloadsWindow(xbmcgui.WindowXMLDialog):
             self.close()
             return
         self.show_folder()
+        # Without its drive, the folder cannot take files, but the list opens all the same, with its downloads waiting.
+        if not drives.available(self.folder) and xbmcgui.Dialog().yesno(
+                TITLE, text(30384, self.folder), nolabel=text(30385), yeslabel=text(30163)):
+            self.choose_folder()
+            self.show_folder()
+        if drives.available(self.folder):
+            self.start_engine()
+        self.update()
+        self.setFocusId(DOWNLOADS_LIST if self.keys else DOWNLOADS_MAGNET)
+        threading.Thread(target=self.follow, daemon=True).start()
+
+    def start_engine(self):
+        """Start the engine on the folder. Says why when it cannot, and returns False."""
         busy(True)
         try:
             self.engine.start(self.folder, engine_settings())
         except torrents.EngineError as error:
             busy(False)
-            xbmcgui.Dialog().ok(TITLE, text(30172, error))
-            self.close()
-            return
+            unavailable = isinstance(error, torrents.FolderUnavailable)
+            xbmcgui.Dialog().ok(TITLE, text(30384, self.folder) if unavailable else text(30172, error))
+            return False
         busy(False)
-        self.update()
-        self.setFocusId(DOWNLOADS_LIST if self.keys else DOWNLOADS_MAGNET)
-        threading.Thread(target=self.follow, daemon=True).start()
+        return True
+
+    def ready(self):
+        """Make sure the engine runs on a folder that can take files, offering another folder when this one cannot.
+        Returns True when torrents can be added."""
+        folder = usable_folder(self.folder)
+        if not folder:
+            return False
+        self.folder = folder
+        self.show_folder()
+        return self.engine.running() or self.start_engine()
 
     def show_folder(self, free=None):
         folder = text(30165, self.folder)
-        self.setProperty("folder", folder + ("  ·  " + text(30313, size_text(free)) if free is not None else ""))
+        if not drives.available(self.folder):
+            folder += "  ·  " + text(30386)
+        elif free is not None:
+            folder += "  ·  " + text(30313, size_text(free))
+        self.setProperty("folder", folder)
 
     def follow(self):
         monitor = xbmc.Monitor()
@@ -2373,9 +2425,11 @@ class DownloadsWindow(xbmcgui.WindowXMLDialog):
         jobs = direct.jobs(DIRECT_JOBS)
         self.jobs = {job["id"]: job for job in jobs}
         picks = self.checked_picks(items)
-        items = items or []
+        running, items = items is not None, items or []
         origins = None
-        free = free_space(self.folder)
+        available = drives.available(self.folder)
+        # Without its drive, the folder is in the memory of the device, whose space is not the drive's.
+        free = free_space(self.folder) if available else None
         self.show_folder(free)
         # Each row: its key, name, detail line, progress and state.
         rows = []
@@ -2396,6 +2450,11 @@ class DownloadsWindow(xbmcgui.WindowXMLDialog):
             for item in files:
                 rows.append(("file:%s:%d" % (info_hash, item["id"]), picked_label(item, pick.get("folder", self.folder), origins),
                              *picked_status(torrent, item, pick, free)))
+        loaded = {torrent["info_hash"] for torrent in items}
+        for info_hash, saved in self.engine.waiting(running).items():
+            if info_hash not in loaded:
+                rows.append(("held:" + info_hash, saved["name"] or info_hash,
+                             *held_status(saved, saved["folder"] or self.folder)))
         for job in jobs:
             rows.append(("direct:" + job["id"], job["title"], *direct_status(job)))
             down += job["rate"] if job["state"] == "downloading" else 0
@@ -2413,11 +2472,11 @@ class DownloadsWindow(xbmcgui.WindowXMLDialog):
             row = self.list_control.getListItem(number)
             row.setLabel(name)
             row.setLabel2(detail)
-            row.setProperty("progress", str(progress))
-            row.setProperty("percent", "%d%%" % progress)
+            row.setProperty("progress", str(progress or 0))
+            row.setProperty("percent", "" if progress is None else "%d%%" % progress)
             row.setProperty("state", state)
         self.setProperty("summary", text(30193, rate_text(down), rate_text(up)) if rows else "")
-        self.getControl(DOWNLOADS_EMPTY).setLabel("" if rows else text(30169))
+        self.getControl(DOWNLOADS_EMPTY).setLabel("" if rows else text(30169 if available else 30388))
 
     def checked_picks(self, items):
         """The picks, with picks found again for a torrent that downloads none of its files, as one whose files were
@@ -2461,12 +2520,18 @@ class DownloadsWindow(xbmcgui.WindowXMLDialog):
 
     def onClick(self, control_id):
         if control_id == DOWNLOADS_MAGNET:
-            self.add_link()
+            if self.ready():
+                self.add_link()
         elif control_id == DOWNLOADS_FILE:
-            self.add_file()
+            if self.ready():
+                self.add_file()
         elif control_id == DOWNLOADS_FOLDER:
             if self.choose_folder():
                 self.show_folder()
+                # A folder that can take files starts the engine, when it was stopped for want of one.
+                if drives.available(self.folder) and not self.engine.running():
+                    self.start_engine()
+                self.update()
         elif control_id == DOWNLOADS_CLEAR:
             self.clear()
         elif control_id == DOWNLOADS_CLOSE:
@@ -2534,6 +2599,15 @@ class DownloadsWindow(xbmcgui.WindowXMLDialog):
             return
         if info_hash.startswith("file:"):
             self.file_menu(info_hash, row, paused)
+            return
+        if info_hash.startswith("held:"):
+            # A download the engine has not loaded can only be taken off the list, keeping its files.
+            if xbmcgui.Dialog().contextmenu([text(30176)]) == 0:
+                try:
+                    self.forget_held(info_hash[len("held:"):])
+                except torrents.EngineError as error:
+                    xbmcgui.Dialog().ok(TITLE, text(30358, error))
+                self.update()
             return
         choice = xbmcgui.Dialog().contextmenu([text(30175 if paused else 30174), text(30176), text(30177)])
         try:
@@ -2619,6 +2693,15 @@ class DownloadsWindow(xbmcgui.WindowXMLDialog):
             except OSError as error:
                 raise torrents.EngineError(str(error))
 
+    def forget_held(self, info_hash):
+        """Take a download that the engine has not loaded off the list. The engine takes it off itself when it loaded
+        it since."""
+        if self.engine.running() and info_hash not in self.engine.held():
+            self.engine.remove(info_hash, False)
+        else:
+            self.engine.forget(info_hash)
+        self.drop_pick(info_hash)
+
     def drop_pick(self, info_hash):
         picks = torrents.read_picks(PICKS_FILE)
         if picks.pop(info_hash, None) is not None:
@@ -2657,6 +2740,11 @@ class DownloadsWindow(xbmcgui.WindowXMLDialog):
             elif key.startswith("file:"):
                 _, info_hash, file_id = key.split(":")
                 picked.setdefault(info_hash, []).append(int(file_id))
+            elif key.startswith("held:"):
+                try:
+                    self.forget_held(key[len("held:"):])
+                except torrents.EngineError as error:
+                    failed.append(error)
             else:
                 try:
                     self.engine.remove(key, False)

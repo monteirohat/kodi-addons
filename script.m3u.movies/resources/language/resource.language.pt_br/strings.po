@@ -1228,3 +1228,31 @@ msgstr "Próximo episódio  ·  {0}  ·  em {1} s"
 msgctxt "#30383"
 msgid "{0} stopped before its end, and its file may be incomplete."
 msgstr "O {0} parou antes do fim, e o arquivo pode estar incompleto."
+
+msgctxt "#30384"
+msgid "The download folder is not available: {0}[CR]The drive may be unplugged or failing. Choose another place to save the downloads."
+msgstr "A pasta dos downloads não está disponível: {0}[CR]O HD pode estar desconectado ou com erro. Escolha outro lugar para salvar os downloads."
+
+msgctxt "#30385"
+msgid "Not now"
+msgstr "Agora não"
+
+msgctxt "#30386"
+msgid "not available"
+msgstr "indisponível"
+
+msgctxt "#30387"
+msgid "Waiting for the folder  ·  {0}"
+msgstr "Aguardando a pasta  ·  {0}"
+
+msgctxt "#30388"
+msgid "The download folder is not available. Select Change folder to choose another place."
+msgstr "A pasta dos downloads não está disponível. Selecione Trocar pasta para escolher outro lugar."
+
+msgctxt "#30389"
+msgid "Downloads waiting: {0} is not available"
+msgstr "Downloads aguardando: {0} não está disponível"
+
+msgctxt "#30390"
+msgid "Downloads resumed"
+msgstr "Os downloads continuaram"

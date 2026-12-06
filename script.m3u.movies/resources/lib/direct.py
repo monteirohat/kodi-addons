@@ -18,6 +18,8 @@ import urllib.request
 import uuid
 from urllib.parse import unquote, urlsplit
 
+from resources.lib import drives
+
 CHUNK = 512 * 1024
 # How often the service writes the progress of a download.
 STATUS_SECONDS = 1
@@ -167,9 +169,11 @@ class Runner:
                 pass
 
     def step(self):
-        """Handle the requests, then download the oldest queued job, if any. Returns True when one was downloaded."""
+        """Handle the requests, then download the oldest queued job, if any. Returns True when one was downloaded. A job
+        whose folder is on a drive that is gone waits for it, so it does not download into the memory of the device."""
         self.handle_requests()
-        waiting = [job for job in reversed(jobs(self.jobs_folder)) if job["state"] in ("queued", "downloading")]
+        waiting = [job for job in reversed(jobs(self.jobs_folder)) if job["state"] in ("queued", "downloading")
+                   and drives.mounted(job["path"])]
         if not waiting:
             return False
         self.download(waiting[0])
@@ -178,7 +182,11 @@ class Runner:
     def download(self, job):
         """Download a job into its file, continuing a part file left by an earlier run."""
         part = job["path"] + ".part"
-        os.makedirs(os.path.dirname(job["path"]) or ".", exist_ok=True)
+        try:
+            os.makedirs(os.path.dirname(job["path"]) or ".", exist_ok=True)
+        except OSError as error:
+            self.set_status(job["id"], state="failed", rate=0, error=str(error))
+            return
         done = os.path.getsize(part) if os.path.exists(part) else 0
         headers = dict(job.get("headers") or {})
         headers.setdefault("User-Agent", "Mozilla/5.0")
@@ -226,7 +234,9 @@ class Runner:
                                 self.set_status(job["id"], state="queued", rate=0)
                                 return
             except Exception as error:
-                self.set_status(job["id"], state="failed", done=done, rate=0, error=str(error))
+                # A drive unplugged in the middle leaves the download waiting for it, to go on when it returns.
+                state = "failed" if drives.mounted(job["path"]) else "queued"
+                self.set_status(job["id"], state=state, done=done, rate=0, error=str(error) if state == "failed" else "")
                 return
         if total and done < total:
             self.set_status(job["id"], state="failed", done=done, rate=0, error="incomplete")
