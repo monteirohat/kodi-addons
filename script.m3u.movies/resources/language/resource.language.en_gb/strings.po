@@ -1256,3 +1256,7 @@ msgstr ""
 msgctxt "#30390"
 msgid "Downloads resumed"
 msgstr ""
+
+msgctxt "#30391"
+msgid "The drive is not answering, so {0} could not be read. Check the cable and the power of the drive, and open it again: it goes on from where it stopped."
+msgstr ""

@@ -4,6 +4,7 @@ They play from the video playlist of Kodi. When an episode starts, the next one 
 it at the end without leaving the video, as with any playlist.
 """
 
+import os
 import threading
 import time
 
@@ -25,6 +26,19 @@ CHECK_TIMEOUT = 8
 CONNECT_TIMEOUT = 8
 # Seconds between progress reports while a movie plays, so a power cut loses little.
 PROGRESS_EVERY = 15
+
+
+def folder_gone(path):
+    """Whether the folder of a video file on this device cannot be found, as on a drive that stopped answering.
+    Streams and network folders are taken as there, since telling would take long."""
+    return "://" not in path and not os.path.isdir(os.path.dirname(path))
+
+
+def display_name(watched):
+    episode = watched.get("episode")
+    if episode:
+        return "%s S%02dE%02d" % (episode["show"], episode["season"], episode["number"])
+    return watched["channel"]["name"]
 
 
 def playable_url(url):
@@ -128,7 +142,7 @@ class Watcher(xbmc.Player):
                 watched = self.watched
             if watched is None:
                 continue
-            failed = finished = ended = False
+            failed = finished = ended = cut = False
             remaining = []
             for index, event in enumerate(events):
                 if event == "started":
@@ -142,8 +156,12 @@ class Watcher(xbmc.Player):
                 elif event == "ended":
                     near_end = watched["total"] > 0 and watched["total"] - watched["position"] <= NEAR_END
                     # The next episode button skips to the end, which is not an early end.
+                    normal = near_end or watched.get("skipped")
                     early = watched["started"] is None or time.time() - watched["started"] < EARLY_END
-                    failed = early and not near_end and not watched.get("skipped")
+                    failed = early and not normal
+                    # A video that played a while and ended far from its end was cut short: its file is incomplete,
+                    # or its drive stopped answering, which Kodi takes for the end of the file. It was not watched.
+                    cut = not early and not normal and watched["total"] > 0
                     finished = ended = True
                 if failed or finished:
                     remaining = events[index + 1:]
@@ -157,23 +175,33 @@ class Watcher(xbmc.Player):
                     failed = probe.check(watched["channel"]["url"], CHECK_TIMEOUT) is not None
             # At the end of an episode, Kodi goes on by itself to the next one queued after it.
             following = watched.get("next") if ended and watched.get("queued") else None
+            # The drive of a video file stopped answering, as a hard disk unplugged or failing.
+            lost = (failed or finished) and folder_gone(watched["channel"]["url"])
             if failed or finished:
                 self.close_controls()
                 with self.lock:
                     # A movie requested meanwhile replaces this one.
                     if self.watched is not watched:
                         continue
+                    # The next episode is on the same drive, so Kodi does not go on to it.
+                    stop_next = bool(lost and following)
+                    following = None if stop_next else following
                     self.watched = self.watching(*following) if following else None
                     if following:
                         # The start of the next episode may be among the events already taken.
                         self.events = remaining + self.events
+                if stop_next:
+                    self.stop()
             if finished and not failed and watched["started"]:
-                if ended:
+                if ended and not cut:
                     watched["position"] = watched["total"]
+                # A video cut short keeps where it stopped, to go on from there.
                 self.on_progress(watched, watched["position"], watched["total"], True)
-            if failed and following:
-                # It ended before its end, as an incomplete file, and Kodi went on anyway. Say so without a question
-                # that would stop the next episode.
+            if lost:
+                self.report_lost(watched)
+            elif (failed and following) or cut:
+                # It ended before its end, as an incomplete file, and Kodi may have gone on to the next episode. Say
+                # so without a question that would stop it.
                 self.report_incomplete(watched)
             elif failed and not self.closed:
                 if self.isPlaying() and watched["started"] is None:
@@ -221,10 +249,18 @@ class Watcher(xbmc.Player):
             pass
 
     def report_incomplete(self, watched):
-        episode = watched["episode"]
-        name = "%s S%02dE%02d" % (episode["show"], episode["season"], episode["number"])
-        xbmcgui.Dialog().notification(controls.ADDON.getAddonInfo("name"), controls.text(30383, name),
+        xbmcgui.Dialog().notification(controls.ADDON.getAddonInfo("name"), controls.text(30383, display_name(watched)),
                                       xbmcgui.NOTIFICATION_WARNING, 8000)
+
+    def report_lost(self, watched):
+        """Say that the drive of a video file stopped answering, once Kodi closed the player. Removing the video, as
+        for one that does not work, is not offered: the video is fine, its drive is not."""
+        for _ in range(240):
+            if self.closed or self.monitor.waitForAbort(0.5):
+                return
+            if not self.isPlaying() and not xbmc.getCondVisibility("System.HasActiveModalDialog"):
+                break
+        xbmcgui.Dialog().ok(controls.ADDON.getAddonInfo("name"), controls.text(30391, display_name(watched)))
 
     def sample(self, watched):
         """Remember the playback position, and report it from time to time."""
