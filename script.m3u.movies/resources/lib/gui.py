@@ -1250,19 +1250,23 @@ class MainWindow(xbmcgui.WindowXML):
     def catalog_series(self, show):
         """The title of the catalog a series of the lists is: {"id", "name", "poster", "year", "kind"} and "addon",
         the address of the addon that gives its episodes, or None for Cinemeta. None when the catalog does not know
-        it. A download from the catalog keeps its title, and the Cinemeta details of a folder name the others."""
+        it. A download from the catalog keeps its title, and the Cinemeta details of a folder name the others. When
+        the addon a series was downloaded from is no longer installed, its Cinemeta details name it instead."""
         origins = storage.get_origins()
-        origin = next((origins[path] for path in local_paths(show) if origins.get(path, {}).get("id")), None)
+        origin = next((origins[path] for path in local_paths(show) if origins.get(path, {}).get("id")), None) or {}
         meta = show.get("meta") or {}
-        title = {"kind": "series", "id": (origin or meta).get("id") or "", "name": (origin or {}).get("name") or show["name"],
-                 "poster": (origin or {}).get("poster") or meta.get("poster") or show["logo"],
-                 "year": (origin or {}).get("year") or meta.get("year") or 0}
-        if not title["id"]:
-            return None
-        if title["id"].startswith("tt"):
-            return dict(title, addon=None)
-        addon = next((base for base, manifest in self.manifests.items() if stremio.has_meta(manifest, "series", title["id"])), None)
-        return dict(title, addon=addon) if addon else None
+        title = {"kind": "series", "name": origin.get("name") or show["name"],
+                 "poster": origin.get("poster") or meta.get("poster") or show["logo"],
+                 "year": origin.get("year") or meta.get("year") or 0}
+        for title_id in (origin.get("id"), meta.get("id")):
+            if not title_id:
+                continue
+            if title_id.startswith("tt"):
+                return dict(title, id=title_id, addon=None)
+            addon = next((base for base, manifest in self.manifests.items() if stremio.has_meta(manifest, "series", title_id)), None)
+            if addon:
+                return dict(title, id=title_id, addon=addon)
+        return None
 
     def open_manager(self):
         manager = ListManager("script-m3u-movies-manager.xml", PATH, "default", "1080i")
