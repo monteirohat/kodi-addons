@@ -2305,6 +2305,9 @@ def direct_status(job):
     if job["state"] in ("queued", "downloading") and not drives.mounted(job["path"]):
         # The service waits for the drive of its folder.
         labels[job["state"]] = text(30387, os.path.dirname(job["path"]))
+    elif job["state"] == "queued" and job.get("tries"):
+        # The server did not answer or the connection dropped, and the service tries again.
+        labels["queued"] = text(30392, job["tries"], len(direct.RETRY_SECONDS))
     parts = [text(30306), labels.get(job["state"], text(30351))]
     if job["state"] == "downloading" and job["rate"]:
         parts.append(rate_text(job["rate"]))
@@ -2363,6 +2366,7 @@ class DownloadsWindow(xbmcgui.WindowXMLDialog):
     def onInit(self):
         self.closed = False
         self.keys = []
+        self.updating = getattr(self, "updating", None) or threading.Lock()
         self.list_control = self.getControl(DOWNLOADS_LIST)
         self.engine = engine()
         self.folder = ADDON.getSetting("download_folder")
@@ -2413,15 +2417,27 @@ class DownloadsWindow(xbmcgui.WindowXMLDialog):
         self.setProperty("folder", folder)
 
     def follow(self):
+        """Update the list every few seconds while the window is open. An update that fails is skipped, and the next
+        ones go on: before, one error stopped the updates until the window was opened again."""
         monitor = xbmc.Monitor()
         while not self.closed and not monitor.waitForAbort(DOWNLOADS_REFRESH):
-            if not self.closed:
+            if self.closed:
+                break
+            try:
                 self.update()
+            except Exception as error:
+                xbmc.log("Easy Movie: the list of downloads was not updated: %s" % error, xbmc.LOGWARNING)
 
     def update(self):
         """Show the downloads: torrents, then direct links. A torrent of which only picked files download shows a row
         for each of them, once its files are known. Rows are updated in place, so the selection stays while they
         change."""
+        # The thread that follows the downloads and the actions taken here both update the list, one at a time, since
+        # one emptying the list while the other filled it stopped the updates.
+        with self.updating:
+            self.show_downloads()
+
+    def show_downloads(self):
         try:
             items = self.engine.torrents()
         except torrents.EngineError:
@@ -2463,7 +2479,7 @@ class DownloadsWindow(xbmcgui.WindowXMLDialog):
             rows.append(("direct:" + job["id"], job["title"], *direct_status(job)))
             down += job["rate"] if job["state"] == "downloading" else 0
         keys = [row[0] for row in rows]
-        if keys != self.keys:
+        if keys != self.keys or self.list_control.size() != len(rows):
             position = self.list_control.getSelectedPosition()
             self.list_control.reset()
             self.list_control.addItems([xbmcgui.ListItem() for _ in rows])

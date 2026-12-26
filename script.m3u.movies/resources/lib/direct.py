@@ -10,10 +10,13 @@ files in the jobs folder, each with one writer, so the window and the service ne
 Does not import Kodi modules, so it can be tested with a regular Python 3 interpreter.
 """
 
+import errno
+import http.client
 import json
 import os
 import re
 import time
+import urllib.error
 import urllib.request
 import uuid
 from urllib.parse import unquote, urlsplit
@@ -23,7 +26,11 @@ from resources.lib import drives
 CHUNK = 512 * 1024
 # How often the service writes the progress of a download.
 STATUS_SECONDS = 1
-TIMEOUT = 30
+# Some servers take half a minute or more to send the first bytes of a video.
+TIMEOUT = 90
+# A download whose server does not answer, or whose connection drops, tries again from where it stopped after these
+# pauses, and fails when the last one did not help either.
+RETRY_SECONDS = (30, 60, 120, 240, 480)
 VIDEO_EXTENSIONS = (".mkv", ".mp4", ".m4v", ".avi", ".mov", ".webm", ".ts", ".wmv", ".mpg", ".mpeg")
 TYPES = {"video/mp4": ".mp4", "video/x-matroska": ".mkv", "video/webm": ".webm", "video/x-msvideo": ".avi",
          "video/quicktime": ".mov", "video/mp2t": ".ts"}
@@ -59,6 +66,23 @@ def target_name(origin, url, fallback):
     return "", safe_name(fallback) + extension
 
 
+class Incomplete(Exception):
+    """The server closed the connection before the end of the video."""
+
+    def __str__(self):
+        return "incomplete"
+
+
+def may_pass(error):
+    """Whether a download error may pass by itself, as no answer, a dropped connection or a busy server. A link that is
+    gone or refused, and a drive that is full or read only, do not."""
+    if isinstance(error, urllib.error.HTTPError):
+        return error.code in (408, 425, 429) or error.code >= 500
+    if isinstance(error, OSError) and error.errno in (errno.ENOSPC, errno.EROFS, errno.EACCES, errno.EPERM):
+        return False
+    return isinstance(error, (OSError, http.client.HTTPException, Incomplete))
+
+
 def read(path, default=None):
     try:
         with open(path, encoding="utf-8") as source:
@@ -90,7 +114,8 @@ def request(jobs_folder, job_id, action):
 
 
 def jobs(jobs_folder):
-    """Downloads, newest first, each with its job and status: [{"id", "title", "path", "state", "done", "total", "rate"}]."""
+    """Downloads, newest first, each with its job and status: [{"id", "title", "path", "state", "done", "total", "rate",
+    "error", "tries", "retry_at"}]. tries counts the failed tries in a row of a download that tries again at retry_at."""
     found = []
     try:
         names = sorted(os.listdir(jobs_folder), reverse=True)
@@ -102,7 +127,8 @@ def jobs(jobs_folder):
             continue
         status = read(os.path.join(jobs_folder, name, "status.json"), {})
         found.append(dict(job, id=name, state=status.get("state", "queued"), done=status.get("done", 0),
-                          total=status.get("total", 0), rate=status.get("rate", 0), error=status.get("error", "")))
+                          total=status.get("total", 0), rate=status.get("rate", 0), error=status.get("error", ""),
+                          tries=status.get("tries", 0), retry_at=status.get("retry_at", 0)))
     return found
 
 
@@ -134,8 +160,12 @@ class Runner:
                 pass
         return (found or {}).get("action")
 
-    def handle_requests(self):
+    def handle_requests(self, busy=None):
+        """Pause, resume or remove the downloads asked for, but the one with the id busy, which is downloading and
+        handles its own requests."""
         for job in jobs(self.jobs_folder):
+            if job["id"] == busy:
+                continue
             action = self.take_request(job["id"])
             if action:
                 self.apply(job, action)
@@ -144,7 +174,7 @@ class Runner:
         if action == "pause" and job["state"] in ("queued", "downloading"):
             self.set_status(job["id"], state="paused", rate=0)
         elif action == "resume" and job["state"] in ("paused", "failed"):
-            self.set_status(job["id"], state="queued", error="")
+            self.set_status(job["id"], state="queued", error="", tries=0, retry_at=0)
         elif action in ("remove", "remove_files"):
             if action == "remove_files":
                 for path in (job["path"], job["path"] + ".part"):
@@ -168,12 +198,24 @@ class Runner:
             except OSError:
                 pass
 
+    def failed(self, job_id, error, **values):
+        """Count a failed try. An error that may pass queues the download again after a pause, to go on from where it
+        stopped, until it failed RETRY_SECONDS times in a row. Then, as with any other error, the download fails."""
+        tries = self.status(job_id).get("tries", 0)
+        if may_pass(error) and tries < len(RETRY_SECONDS):
+            self.set_status(job_id, state="queued", rate=0, error=str(error), tries=tries + 1,
+                            retry_at=time.time() + RETRY_SECONDS[tries], **values)
+        else:
+            self.set_status(job_id, state="failed", rate=0, error=str(error), tries=0, retry_at=0, **values)
+
     def step(self):
         """Handle the requests, then download the oldest queued job, if any. Returns True when one was downloaded. A job
-        whose folder is on a drive that is gone waits for it, so it does not download into the memory of the device."""
+        whose folder is on a drive that is gone waits for it, so it does not download into the memory of the device,
+        and one that failed a moment ago waits for its next try while the others download."""
         self.handle_requests()
+        now = time.time()
         waiting = [job for job in reversed(jobs(self.jobs_folder)) if job["state"] in ("queued", "downloading")
-                   and drives.mounted(job["path"])]
+                   and job["retry_at"] <= now and drives.mounted(job["path"])]
         if not waiting:
             return False
         self.download(waiting[0])
@@ -198,9 +240,9 @@ class Runner:
             if done and "416" in str(error):
                 # The part file already has the whole video.
                 os.replace(part, job["path"])
-                self.set_status(job["id"], state="finished", rate=0)
+                self.set_status(job["id"], state="finished", rate=0, tries=0, retry_at=0)
                 return
-            self.set_status(job["id"], state="failed", rate=0, error=str(error))
+            self.failed(job["id"], error)
             return
         with response:
             if done and response.status != 206:
@@ -223,23 +265,28 @@ class Runner:
                         if now - last >= STATUS_SECONDS:
                             rate = window_bytes / max(now - window_start, 0.001)
                             window_bytes, window_start, last = 0, now, now
-                            self.set_status(job["id"], done=done, rate=rate)
+                            # Bytes came in, so the failed tries before do not count any more.
+                            self.set_status(job["id"], done=done, rate=rate, tries=0, retry_at=0)
                             action = self.take_request(job["id"])
                             if action:
                                 self.set_status(job["id"], rate=0)
                                 self.apply(dict(job, state="downloading"), action)
                                 return
+                            # The requests for the other downloads, as removing a finished one, apply at once too.
+                            self.handle_requests(busy=job["id"])
                             if self.should_stop():
                                 # Kodi quits: the part file stays, and the download continues next time.
                                 self.set_status(job["id"], state="queued", rate=0)
                                 return
             except Exception as error:
-                # A drive unplugged in the middle leaves the download waiting for it, to go on when it returns.
-                state = "failed" if drives.mounted(job["path"]) else "queued"
-                self.set_status(job["id"], state=state, done=done, rate=0, error=str(error) if state == "failed" else "")
+                if drives.mounted(job["path"]):
+                    self.failed(job["id"], error, done=done)
+                else:
+                    # A drive unplugged in the middle leaves the download waiting for it, to go on when it returns.
+                    self.set_status(job["id"], state="queued", done=done, rate=0, error="")
                 return
         if total and done < total:
-            self.set_status(job["id"], state="failed", done=done, rate=0, error="incomplete")
+            self.failed(job["id"], Incomplete(), done=done)
             return
         os.replace(part, job["path"])
-        self.set_status(job["id"], state="finished", done=done, total=total or done, rate=0)
+        self.set_status(job["id"], state="finished", done=done, total=total or done, rate=0, tries=0, retry_at=0)

@@ -24,6 +24,9 @@ PATH = ADDON.getAddonInfo("path")
 SUBTITLES_FOLDER = os.path.join(xbmcvfs.translatePath(ADDON.getAddonInfo("profile")), "subtitles")
 # Online subtitles listed in the subtitles panel.
 MAX_ONLINE = 15
+# Seconds before searching again when the search of online subtitles fails, as the network may not be up yet just
+# after the device is turned on.
+SEARCH_RETRY_SECONDS = (5, 15, 30, 60)
 
 ACTION_LEFT, ACTION_RIGHT, ACTION_UP, ACTION_DOWN, ACTION_SELECT = 1, 2, 3, 4, 7
 ACTION_BACK = (10, 92)
@@ -138,30 +141,47 @@ def wanted_languages():
 class OnlineSubtitles:
     """Subtitles of the movie playing, from OpenSubtitles.
 
-    They are looked up when the movie starts. With the setting on, a subtitle in the chosen language is turned on
-    when the audio is in another language: one of the video, or else the best one online. target has kind,
-    imdb, title, year, path, and season and episode for an episode."""
+    They are looked up when the movie starts, and again a few times when the search fails, then when the viewer
+    asks. With the setting on, a subtitle in the chosen language is turned on when the audio is in another
+    language: one of the video, or else the best one online. target has kind, imdb, title, year, path, and season
+    and episode for an episode."""
 
     def __init__(self, player, target):
         self.player, self.target = player, target
         self.languages = wanted_languages()
         # None while searching.
         self.results = None
+        # Whether the last search failed, rather than found nothing.
+        self.failed = False
         self.downloaded = {}
         self.closed = False
+        self.monitor = xbmc.Monitor()
 
     def start(self):
-        threading.Thread(target=self.run, daemon=True).start()
-
-    def run(self):
         # Subtitles of the previous movie are not needed any more.
         if os.path.isdir(SUBTITLES_FOLDER):
             shutil.rmtree(SUBTITLES_FOLDER, ignore_errors=True)
-        try:
-            self.results = self.find()
-        except Exception as error:
-            xbmc.log("Easy Movie: online subtitles failed: %s" % error, xbmc.LOGWARNING)
-            self.results = []
+        threading.Thread(target=self.run, args=(SEARCH_RETRY_SECONDS,), daemon=True).start()
+
+    def search_again(self):
+        """Search once more, after the searches failed."""
+        if self.results is None:
+            return
+        self.results, self.failed = None, False
+        threading.Thread(target=self.run, args=((),), daemon=True).start()
+
+    def run(self, waits):
+        for attempt in range(len(waits) + 1):
+            try:
+                self.results = self.find()
+                break
+            except Exception as error:
+                xbmc.log("Easy Movie: online subtitles failed: %s" % error, xbmc.LOGWARNING)
+            if attempt == len(waits) or self.monitor.waitForAbort(waits[attempt]) or self.closed:
+                # failed first, so the panel never takes the failure for a search that found nothing.
+                self.failed = True
+                self.results = []
+                return
         if ADDON.getSettingBool("subtitles_auto") and not self.closed:
             self.choose_automatically()
 
@@ -473,12 +493,15 @@ class PlayerControls(xbmcgui.WindowXMLDialog):
         self.focus(TRACKS)
 
     def online_items(self):
-        """Subtitles from OpenSubtitles, after the ones of the video. Tracks are ("online", index), or None for a
-        line that only informs."""
+        """Subtitles from OpenSubtitles, after the ones of the video. Tracks are ("online", index), "search" to
+        search again after a failure, or None for a line that only informs."""
         online = self.online
         self.online_waiting = online is not None and online.results is None
         if online is None:
             return []
+        if online.failed:
+            self.tracks.append("search")
+            return [self.track_item(text(30393), "OpenSubtitles", False)]
         if online.results is None or not online.results:
             self.tracks.append(None)
             return [self.track_item(text(30342 if online.results is None else 30343), "OpenSubtitles", False)]
@@ -503,6 +526,11 @@ class PlayerControls(xbmcgui.WindowXMLDialog):
         if self.panel == "subtitles":
             if track is None:
                 # A line that only informs.
+                return
+            if track == "search":
+                # The panel stays open, and shows the subtitles when they are found.
+                self.online.search_again()
+                self.open_panel("subtitles", position)
                 return
             if isinstance(track, tuple):
                 self.online.apply(track[1])

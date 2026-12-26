@@ -1260,3 +1260,11 @@ msgstr "Os downloads continuaram"
 msgctxt "#30391"
 msgid "The drive is not answering, so {0} could not be read. Check the cable and the power of the drive, and open it again: it goes on from where it stopped."
 msgstr "O HD não está respondendo, e {0} não pôde ser lido. Confira o cabo e a energia do HD e abra de novo: ele continua de onde parou."
+
+msgctxt "#30392"
+msgid "The connection failed, trying again ({0} of {1})"
+msgstr "A conexão falhou, tentando de novo ({0} de {1})"
+
+msgctxt "#30393"
+msgid "OpenSubtitles could not be reached. Choose to search again"
+msgstr "Não foi possível falar com o OpenSubtitles. Escolha para buscar de novo"

@@ -138,7 +138,7 @@ When a movie or an episode starts, Easy Movie looks up its subtitles in the back
 
 A movie with Portuguese audio, such as a dubbed release, gets no subtitle. The subtitles online are also listed in **Subtitles**, after the tracks of the video, with their release name. When a subtitle is out of sync, pick another one there. Turn off **Download subtitles automatically** to only list them.
 
-The movie is found by its IMDb id, which Cinemeta gives for the videos of folders and the catalog. Movies of web lists are first looked up on Cinemeta by their name and year. Downloaded subtitles are kept in the `subtitles` folder of the add-on data only while their movie plays.
+The movie is found by its IMDb id, which Cinemeta gives for the videos of folders and the catalog. Movies of web lists are first looked up on Cinemeta by their name and year. When OpenSubtitles cannot be reached, as when the network is not up yet just after the device is turned on, the search tries again by itself for about two minutes. If it still fails, **Subtitles** says so, and choosing that line searches again. Downloaded subtitles are kept in the `subtitles` folder of the add-on data only while their movie plays.
 
 ### Toolbar
 
@@ -210,7 +210,7 @@ When an addon that gives sources is installed, movie details have a **Sources** 
 Each source shows its file or release name, and whether it is a **Torrent** or a **Direct link**, with its quality, audio languages, size, seeds and addon when the addon gives them. Addons mark languages with flags, shown as language codes, as in `EN RU` or `PT-BR`.
 
 - **Torrent**: goes to [Downloads](#downloads), into the download folder. When it is a pack of a whole season or collection, only the chosen file is downloaded. Episodes chosen one by one from the same pack download together, each with its own row in **Downloads**. Nothing of the pack downloads until its details arrive, and then only the chosen files do, also when Easy Movie was closed meanwhile.
-- **Direct link**, with the play icon: OK offers **Watch now**, which plays it at once with the request headers the addon asks for, or **Download**. A download goes to [Downloads](#downloads), into the download folder, named after the title: an episode as `Series/Series S01E02.mp4`, a movie as `Movie (1999).mp4`. It continues after a lost connection and after Easy Movie closes, and shows in the catalog with the poster of its title once it ends. A live stream made of segments, as HLS, cannot be saved, and Easy Movie says so.
+- **Direct link**, with the play icon: OK offers **Watch now**, which plays it at once with the request headers the addon asks for, or **Download**. A download goes to [Downloads](#downloads), into the download folder, named after the title: an episode as `Series/Series S01E02.mp4`, a movie as `Movie (1999).mp4`. It continues after a lost connection and after Easy Movie closes, and shows in the catalog with the poster of its title once it ends. When the server does not answer, or the connection drops, it tries again by itself from where it stopped, five times over about 15 minutes, and shows **The connection failed, trying again** meanwhile, while the other downloads go on. A link that is gone fails at once. A live stream made of segments, as HLS, cannot be saved, and Easy Movie says so.
 
 **Left** or **Back** closes the panel. When the download folder has less free space than the torrent needs, Easy Movie names the folder, its free space and the size of the torrent, and offers **Change folder**.
 

@@ -1260,3 +1260,11 @@ msgstr ""
 msgctxt "#30391"
 msgid "The drive is not answering, so {0} could not be read. Check the cable and the power of the drive, and open it again: it goes on from where it stopped."
 msgstr ""
+
+msgctxt "#30392"
+msgid "The connection failed, trying again ({0} of {1})"
+msgstr ""
+
+msgctxt "#30393"
+msgid "OpenSubtitles could not be reached. Choose to search again"
+msgstr ""
