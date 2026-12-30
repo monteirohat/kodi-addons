@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<addon id="script.easy.music" name="Easy Music" version="1.1.0" provider-name="Monteiro">
+<addon id="script.easy.music" name="Easy Music" version="1.1.1" provider-name="Monteiro">
   <requires>
     <import addon="xbmc.python" version="3.0.1" />
   </requires>
@@ -16,7 +16,7 @@
     <license>MIT</license>
     <website>https://github.com/monteirohat/kodi-addons</website>
     <source>https://github.com/monteirohat/kodi-addons/tree/main/script.easy.music</source>
-    <news>1.1.0 - Music sent by AirPlay from an iPhone, iPad or Mac opens its own screen in Easy Music, with the cover, title, artist and album, the phone that sends it, the progress, and previous, pause and next, which also control the phone, instead of the black screen of Kodi. A new AirPlay button in the toolbar turns AirPlay on and off, changes its name and whether the phone's volume sets the volume, and explains how to play from an iPhone. When AirPlay ends, the TV gets back the volume it had before. When Kodi starts before the Wi-Fi, iPhones list it but cannot play to it: Easy Music now finds this and starts the AirPlay receiver again once the network is up. 1.0.0 - First release.</news>
+    <news>1.1.1 - The AirPlay receiver of Kodi is started again by itself when it started before the Wi-Fi, so iPhones can play to it after the device is turned on. Before, Easy Music could not read the answer of Kodi's receiver and left it as it was. 1.1.0 - Music sent by AirPlay from an iPhone, iPad or Mac opens its own screen in Easy Music, with the cover, title, artist and album, the phone that sends it, the progress, and previous, pause and next, which also control the phone, instead of the black screen of Kodi. A new AirPlay button in the toolbar turns AirPlay on and off, changes its name and whether the phone's volume sets the volume, and explains how to play from an iPhone. When AirPlay ends, the TV gets back the volume it had before. When Kodi starts before the Wi-Fi, iPhones list it but cannot play to it: Easy Music now finds this and starts the AirPlay receiver again once the network is up. 1.0.0 - First release.</news>
     <assets>
       <icon>resources/icon.png</icon>
       <fanart>resources/fanart.jpg</fanart>

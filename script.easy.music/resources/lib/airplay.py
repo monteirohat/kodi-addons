@@ -55,10 +55,17 @@ def open_signature(response, challenge):
     if signed[:2] != b"\x00\x01" or b"\x00" not in signed[2:]:
         return None
     data = signed[signed.index(b"\x00", 2) + 1:]
-    if data[:16] != challenge or len(data) not in (26, 38):
+    # The challenge, the IP address of the receiver (4 bytes, or 16 for IPv6), then its hardware address. Receivers
+    # pad it with zeros to 32 bytes when it is shorter, as Kodi's does for IPv4.
+    if data[:16] != challenge:
         return None
-    # The challenge, the IP address of the receiver (4 bytes, or 16 for IPv6), then its hardware address.
-    return ":".join("%02x" % byte for byte in data[-6:])
+    if len(data) in (26, 32):
+        address = data[20:26]
+    elif len(data) == 38:
+        address = data[32:38]
+    else:
+        return None
+    return ":".join("%02x" % byte for byte in address)
 
 
 def signed_address(host="127.0.0.1", port=PORT, timeout=3):
