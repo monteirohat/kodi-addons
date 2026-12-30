@@ -87,6 +87,46 @@ msgctxt "#30037"
 msgid "Sunset"
 msgstr "Pôr do sol"
 
+msgctxt "#30040"
+msgid "Hour by hour"
+msgstr "Hora a hora"
+
+msgctxt "#30041"
+msgid "The day in detail"
+msgstr "O dia em detalhes"
+
+msgctxt "#30042"
+msgid "Rain"
+msgstr "Chuva"
+
+msgctxt "#30043"
+msgid "Wind gusts"
+msgstr "Rajadas de vento"
+
+msgctxt "#30044"
+msgid "Feels like"
+msgstr "Sensação térmica"
+
+msgctxt "#30045"
+msgid "{0} to {1}"
+msgstr "{0} a {1}"
+
+msgctxt "#30046"
+msgid "Average humidity"
+msgstr "Umidade média"
+
+msgctxt "#30047"
+msgid "Humidity {0}  ·  Wind {1}"
+msgstr "Umidade {0}  ·  Vento {1}"
+
+msgctxt "#30048"
+msgid "No hour-by-hour forecast for this day."
+msgstr "Sem previsão hora a hora para este dia."
+
+msgctxt "#30049"
+msgid "The last forecast does not have this day. Easy Weather updates it by itself when Open-Meteo answers."
+msgstr "A última previsão não tem este dia. O Easy Weather atualiza sozinho quando o Open-Meteo responder."
+
 msgctxt "#30050"
 msgid "Fetching the weather…"
 msgstr "Buscando a previsão do tempo…"

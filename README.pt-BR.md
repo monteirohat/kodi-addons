@@ -331,7 +331,7 @@ Leia o [guia do Easy AI](script.easy.ai/README.md) para conhecer cada recurso. O
 
 <br clear="left">
 
-- **Hoje** tem as próximas 24 horas com a chance de chuva, e a umidade, o vento, a chuva, o índice UV, o nascer e o pôr do sol do dia. **Próximos dias** tem a previsão da semana.
+- **Hoje** tem as próximas 24 horas com a chance de chuva, e a umidade, o vento, a chuva, o índice UV, o nascer e o pôr do sol do dia. **Próximos dias** tem a previsão da semana, e OK num dia abre as horas e os detalhes dele: chuva, vento e rajadas, umidade, índice UV e sensação térmica.
 - Ele segue o local do tempo do Kodi, ou uma cidade que você buscar, nas unidades das configurações regionais do Kodi.
 - Quando a internet falha, a última previsão fica na tela e o Easy Weather tenta de novo sozinho. **Clima** na tela inicial do skin Monteiro mostra a temperatura e o céu de agora.
 

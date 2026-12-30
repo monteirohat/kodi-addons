@@ -1,4 +1,5 @@
-"""Generate the Easy Weather window layout with the palette and parts shared with Easy Channel and Easy Movie."""
+"""Generate the Easy Weather window layouts, the main screen and the screen of a day, with the palette and parts shared
+with Easy Channel and Easy Movie."""
 
 import os
 
@@ -15,9 +16,14 @@ big_font = "String.IsEqual(Window.Property(big_font),true)"
 has_weather = is_set("has_weather")
 GROUPS, HOURS, DAYS = 200, 300, 400
 BUTTONS, SEARCH_BUTTON, KODI_BUTTON, UPDATE_BUTTON = 500, 501, 502, 503
+# The screen of a day: the row of the days and the hours of the day.
+DAY_TABS, DAY_HOURS = 600, 700
 # The hours of today, side by side: eight show at a time.
 HOUR_WIDTH, HOUR_HEIGHT = 155, 300
 DAY_HEIGHT = 110
+# The days on the row at the top of the screen of a day: the seven of the forecast fit.
+TAB_WIDTH, TAB_HEIGHT = 260, 100
+has_day = is_set("has_day")
 
 
 def groups():
@@ -43,9 +49,10 @@ def weather_now():
             textbox(64, 920, 470, 100, "$INFO[Window.Property(status)]", "font12", STAR, is_set("failed"))]
 
 
-def hours():
-    """The next 24 hours, one card each: the hour, the sky, the temperature and the chance of rain."""
-    focus = has(HOURS)
+def hours(control_id=HOURS, top=270, onup="noop", onleft=GROUPS, shown=section("today") + " + " + has_weather):
+    """The next 24 hours, one card each: the hour, the sky, the temperature and the chance of rain. The screen of a
+    day shows its hours the same way."""
+    focus = has(control_id)
     inner = HOUR_WIDTH - 8
     icon = 88
     item = lambda name, detail, icon_color, rain_color, condition=None: [
@@ -54,15 +61,15 @@ def hours():
         label(4, 164, inner, 56, "$INFO[ListItem.Label2]", "font32_title", name, condition, align="center"),
         image(32, 241, 26, 26, "humidity.png", rain_color, condition),
         label(64, 230, inner - 64, 48, "$INFO[ListItem.Property(rain)]", "font12", detail, condition)]
-    return f"""<control type="list" id="{HOURS}">
+    return f"""<control type="list" id="{control_id}">
   <left>612</left>
-  <top>270</top>
+  <top>{top}</top>
   <width>{8 * HOUR_WIDTH}</width>
   <height>{HOUR_HEIGHT}</height>
   <orientation>horizontal</orientation>
-  <onup>noop</onup>
+  <onup>{onup}</onup>
   <ondown>noop</ondown>
-  <onleft>{GROUPS}</onleft>
+  <onleft>{onleft}</onleft>
   <onright>noop</onright>
   <scrolltime>120</scrolltime>
   <itemlayout width="{HOUR_WIDTH}" height="{HOUR_HEIGHT}">
@@ -71,13 +78,13 @@ def hours():
   <focusedlayout width="{HOUR_WIDTH}" height="{HOUR_HEIGHT}">
 {join(panel(4, 0, inner, HOUR_HEIGHT, FOCUS, focus), panel(4, 0, inner, HOUR_HEIGHT, RAISED, "!" + focus),
       *item(ON_FOCUS, ON_FOCUS2, ON_FOCUS, ON_FOCUS, focus), *item(TEXT, TEXT2, TEXT, ACCENT, "!" + focus), spaces=4)}
-  </focusedlayout>{skin.visible(section("today") + " + " + has_weather)}
+  </focusedlayout>{skin.visible(shown)}
 </control>"""
 
 
-def card(index, icon, title_id, name):
-    """A detail of today, in two rows of three."""
-    left, top = 612 + index % 3 * 420, 644 + index // 3 * 166
+def card(index, icon, title_id, name, top=644):
+    """A detail of today, or of a day, in two rows of three."""
+    left, top = 612 + index % 3 * 420, top + index // 3 * 166
     return [panel(left, top, 400, 150, RAISED),
             image(left + 24, top + 24, 40, 40, icon, ACCENT),
             label(left + 80, top + 18, 300, 52, f"$ADDON[{ADDON_ID} {title_id}]", "font12", TEXT2),
@@ -198,6 +205,103 @@ def main_screen():
         spaces=0)
 
 
+# The screen of a day --------------------------------------------------------------------------------------------------
+
+def day_tabs():
+    """The days of the forecast on a row: Left and Right move between them, and the screen shows the selected one."""
+    focus = has(DAY_TABS)
+    inner = TAB_WIDTH - 8
+    item = lambda name, detail, condition=None: [
+        label(4, 10, inner, 44, "$INFO[ListItem.Label]", "font13", name, condition, align="center"),
+        label(4, 52, inner, 36, "$INFO[ListItem.Label2]", "font12", detail, condition, align="center")]
+    return f"""<control type="list" id="{DAY_TABS}">
+  <left>50</left>
+  <top>118</top>
+  <width>{7 * TAB_WIDTH}</width>
+  <height>{TAB_HEIGHT}</height>
+  <orientation>horizontal</orientation>
+  <onup>noop</onup>
+  <ondown>{DAY_HOURS}</ondown>
+  <onleft>noop</onleft>
+  <onright>noop</onright>
+  <scrolltime>120</scrolltime>
+  <itemlayout width="{TAB_WIDTH}" height="{TAB_HEIGHT}">
+{join(*item(TEXT2, TEXT3), spaces=4)}
+  </itemlayout>
+  <focusedlayout width="{TAB_WIDTH}" height="{TAB_HEIGHT}">
+{join(panel(4, 0, inner, TAB_HEIGHT, FOCUS, focus), panel(4, 0, inner, TAB_HEIGHT, RAISED, "!" + focus),
+      image(TAB_WIDTH // 2 - 30, 88, 60, 5, "white.png", ACCENT, "!" + focus),
+      *item(ON_FOCUS, ON_FOCUS2, focus), *item(TEXT, TEXT2, "!" + focus), spaces=4)}
+  </focusedlayout>
+</control>"""
+
+
+def day_summary():
+    """The left of the screen of a day: the sky, the highest and lowest, the sunrise and sunset, the weather now when
+    the day is today, and when the forecast was updated."""
+    sun = lambda top, icon, title_id, name: [
+        image(64, top + 6, 36, 36, icon, ACCENT),
+        label(116, top, 250, 48, f"$ADDON[{ADDON_ID} {title_id}]", "font12", TEXT2),
+        label(330, top, 204, 48, f"$INFO[Window.Property({name})]", "font13", TEXT, align="right")]
+    now = has_day + " + " + is_set("has_now")
+    return [label(64, 262, 470, 36, "$INFO[Window.Property(place)]", "font12", ACCENT),
+            image(64, 310, 176, 176, "weather.png", TEXT3, "!" + has_day, keep=True),
+            f'<control type="group">{skin.visible(has_day)}\n' + join(
+                image(64, 310, 176, 176, "$INFO[Window.Property(icon)]", TEXT, keep=True),
+                label(256, 318, 290, 160, "$INFO[Window.Property(temperature)]", "font100_title", TEXT, big_font),
+                label(256, 344, 290, 110, "$INFO[Window.Property(temperature)]", "font52_title", TEXT, "!" + big_font),
+                label(64, 508, 470, 48, "$INFO[Window.Property(condition)]", "font13", TEXT),
+                label(64, 558, 470, 40, "$INFO[Window.Property(high_low)]", "font12", TEXT2),
+                *sun(608, "sunrise.png", 30036, "sunrise"), *sun(658, "sunset.png", 30037, "sunset"),
+                spaces=2) + "\n</control>",
+            "<!-- Today: the weather now -->",
+            f'<control type="group">{skin.visible(now)}\n' + join(
+                image(60, 728, 480, 2, "white.png", RAISED),
+                label(64, 744, 470, 36, f"$ADDON[{ADDON_ID} 30004]", "font12", ACCENT),
+                label(64, 782, 470, 48, "$INFO[Window.Property(now)]", "font13", TEXT),
+                label(64, 830, 470, 40, "$INFO[Window.Property(now_feels)]", "font12", TEXT2),
+                label(64, 870, 470, 40, "$INFO[Window.Property(now_details)]", "font12", TEXT2), spaces=2) + "\n</control>",
+            "<!-- When it was updated, or that Open-Meteo did not answer -->",
+            image(60, 924, 480, 2, "white.png", RAISED),
+            textbox(64, 938, 470, 92, "$INFO[Window.Property(status)]", "font12", TEXT2, "!" + is_set("failed")),
+            textbox(64, 938, 470, 92, "$INFO[Window.Property(status)]", "font12", STAR, is_set("failed"))]
+
+
+def day_details():
+    """The right of the screen of a day: its hours and its details."""
+    return [f'<control type="group">{skin.visible(has_day)}\n' + join(
+                label(612, 262, 1240, 40, f"$ADDON[{ADDON_ID} 30040]", "font12", ACCENT),
+                label(612, 306, 1240, HOUR_HEIGHT, f"$ADDON[{ADDON_ID} 30048]", "font13", TEXT2, "!" + is_set("has_hours"),
+                      align="center"),
+                label(612, 626, 1240, 40, f"$ADDON[{ADDON_ID} 30041]", "font12", ACCENT),
+                *card(0, "umbrella.png", 30042, "rain", 670), *card(1, "wind.png", 30033, "wind", 670),
+                *card(2, "wind.png", 30043, "gusts", 670), *card(3, "humidity.png", 30046, "humidity", 670),
+                *card(4, "uv.png", 30035, "uv", 670), *card(5, "thermometer.png", 30044, "feels", 670),
+                spaces=2) + "\n</control>",
+            hours(DAY_HOURS, 306, DAY_TABS, "noop", has_day + " + " + is_set("has_hours")),
+            "<!-- Without the day in the forecast -->",
+            label(652, 380, 1160, 240, f"$ADDON[{ADDON_ID} 30049]", "font13", TEXT2, "!" + has_day, align="center",
+                  wrap=True)]
+
+
+def day_screen():
+    return join(
+        image(0, 0, 1920, 1080, "white.png", BG),
+        image(56, 30, 56, 56, "logo.png"),
+        label(128, 28, 1200, 60, "$INFO[Window.Property(title)]", "font32_title", TEXT),
+        label(1360, 28, 500, 60, "$INFO[System.Time]", "font32_title", TEXT2, align="right"),
+        "<!-- The days -->",
+        panel(40, 110, 1840, 116, SURFACE),
+        day_tabs(),
+        "<!-- The day: its sky and temperatures on the left -->",
+        panel(40, 246, 520, 794, SURFACE),
+        *day_summary(),
+        "<!-- Its hours and details on the right -->",
+        panel(580, 246, 1300, 794, SURFACE),
+        *day_details(),
+        spaces=0)
+
+
 def main():
     skin.ADDON_ID, skin.GENERATOR = ADDON_ID, "generate_easy_weather_skin.py"
     folder = skin.skin_folder(ADDON_ID)
@@ -205,6 +309,9 @@ def main():
     with open(os.path.join(folder, "script-easy-weather-main.xml"), "w") as output:
         output.write(window("Main screen: the sections and the weather now on the left, today, the next days or the "
                             "location on the right.", GROUPS, main_screen()))
+    with open(os.path.join(folder, "script-easy-weather-day.xml"), "w") as output:
+        output.write(window("Screen of a day: the days at the top, the sky and temperatures of the selected one on the "
+                            "left, its hours and details on the right.", DAY_TABS, day_screen()))
 
 
 if __name__ == "__main__":

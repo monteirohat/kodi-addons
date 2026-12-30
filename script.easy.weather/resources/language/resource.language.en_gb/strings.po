@@ -87,6 +87,46 @@ msgctxt "#30037"
 msgid "Sunset"
 msgstr ""
 
+msgctxt "#30040"
+msgid "Hour by hour"
+msgstr ""
+
+msgctxt "#30041"
+msgid "The day in detail"
+msgstr ""
+
+msgctxt "#30042"
+msgid "Rain"
+msgstr ""
+
+msgctxt "#30043"
+msgid "Wind gusts"
+msgstr ""
+
+msgctxt "#30044"
+msgid "Feels like"
+msgstr ""
+
+msgctxt "#30045"
+msgid "{0} to {1}"
+msgstr ""
+
+msgctxt "#30046"
+msgid "Average humidity"
+msgstr ""
+
+msgctxt "#30047"
+msgid "Humidity {0}  ·  Wind {1}"
+msgstr ""
+
+msgctxt "#30048"
+msgid "No hour-by-hour forecast for this day."
+msgstr ""
+
+msgctxt "#30049"
+msgid "The last forecast does not have this day. Easy Weather updates it by itself when Open-Meteo answers."
+msgstr ""
+
 msgctxt "#30050"
 msgid "Fetching the weather…"
 msgstr ""

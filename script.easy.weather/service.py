@@ -26,7 +26,9 @@ def main():
             failures, last_place = 0, place
         saved = store.saved_forecast(kodi.PROFILE, place, unit_set) if place else None
         due = last_try + weather.retry_delay(failures) if failures else 0
-        if place and not store.is_fresh(saved) and time.time() >= due:
+        # A forecast kept by an older version, without the details of the days, is fetched again at once.
+        fresh = store.is_fresh(saved) and weather.is_complete(saved["data"])
+        if place and not fresh and time.time() >= due:
             last_try = time.time()
             try:
                 saved = kodi.update(place, unit_set, monitor.waitForAbort)

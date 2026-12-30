@@ -36,6 +36,11 @@ def log(message, level=xbmc.LOGINFO):
     xbmc.log("Easy Weather: %s" % message, level)
 
 
+def weather_icon(name):
+    """The image of an icon of the weather, as weather.icon names it."""
+    return os.path.join(MEDIA, "weather-%s.png" % name)
+
+
 # Units and formats ------------------------------------------------------------------------------------------------------
 
 def units():

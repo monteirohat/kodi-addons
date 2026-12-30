@@ -331,7 +331,7 @@ Read the [Easy AI guide](script.easy.ai/README.md) for every feature.
 
 <br clear="left">
 
-- **Today** has the next 24 hours with the chance of rain, and the humidity, wind, rain, UV index, sunrise and sunset of the day. **Next days** has the forecast of the week.
+- **Today** has the next 24 hours with the chance of rain, and the humidity, wind, rain, UV index, sunrise and sunset of the day. **Next days** has the forecast of the week, and OK on a day opens its hours and details: rain, wind and gusts, humidity, UV index and feels like.
 - It follows the location of the weather of Kodi, or a city you search for, in the units of the regional settings of Kodi.
 - When the internet fails, the last forecast stays on the screen and Easy Weather tries again by itself. **Weather** on the home screen of the Monteiro skin shows the temperature and the sky of now.
 

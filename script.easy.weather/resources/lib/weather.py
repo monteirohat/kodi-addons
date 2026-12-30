@@ -12,6 +12,7 @@ Does not import Kodi modules, so it can be tested with a regular Python 3 interp
 import calendar
 import http.client
 import json
+import math
 import socket
 import sys
 import time
@@ -32,7 +33,8 @@ CURRENT = ("temperature_2m", "relative_humidity_2m", "apparent_temperature", "is
 HOURLY = ("temperature_2m", "apparent_temperature", "relative_humidity_2m", "weather_code", "precipitation_probability",
           "wind_speed_10m", "wind_direction_10m", "uv_index", "is_day")
 DAILY = ("weather_code", "temperature_2m_max", "temperature_2m_min", "precipitation_probability_max", "precipitation_sum",
-         "wind_speed_10m_max", "sunrise", "sunset", "uv_index_max")
+         "wind_speed_10m_max", "sunrise", "sunset", "uv_index_max", "apparent_temperature_max", "apparent_temperature_min",
+         "wind_gusts_10m_max", "wind_direction_10m_dominant", "relative_humidity_2m_mean")
 # The current conditions of an answer count as now for an hour. After that, as when the device stays without internet,
 # the conditions come from the hour of the forecast that holds now.
 CURRENT_SECONDS = 3600
@@ -180,7 +182,19 @@ def fetch(place, units, sleep=time.sleep, opener=None):
     data = get_with_retries(forecast_url(place, units), sleep=sleep, opener=opener)
     if not isinstance(data, dict) or not isinstance(data.get("hourly"), dict) or not data["hourly"].get("time"):
         raise FetchError("the answer has no forecast")
+    # A field of the days that the answer lacks counts as empty, so the answer is complete and is not asked again at once.
+    daily = data.get("daily") if isinstance(data.get("daily"), dict) else {}
+    for name in DAILY:
+        daily.setdefault(name, [])
+    data["daily"] = daily
     return data
+
+
+def is_complete(data):
+    """Whether an answer has every field of the days that Easy Weather asks for. One kept by an older version, without
+    the details of the days, is fetched again at once rather than 30 minutes after it arrived."""
+    daily = data.get("daily") if isinstance(data, dict) else None
+    return isinstance(daily, dict) and all(name in daily for name in DAILY)
 
 
 def place_seconds(stamp):
@@ -215,8 +229,10 @@ def condition(code):
 
 
 def uv_level(index):
+    """The level of an ultraviolet index, from the whole number it shows as: 2.5 shows as 3, which is moderate."""
+    shown = math.floor((index or 0) + 0.5)
     for minimum, string_id in UV_LEVELS:
-        if (index or 0) >= minimum:
+        if shown >= minimum:
             return string_id
     return UV_LEVELS[-1][1]
 
@@ -239,7 +255,8 @@ def forecast(data, now=None):
 
     "current" has the conditions now, with the highest and lowest of the day and the sunrise and sunset; "estimated"
     is True when they come from the forecast of the hour, as the answer is old. "hours" has the next HOURS hours from
-    the current one, and "days" the next DAYS days from today. Times are place seconds.
+    the current one, and "days" the next DAYS days from today, each with its own "hours": all of them, or for today the
+    ones from the current hour. Times are place seconds.
     """
     now = time.time() if now is None else now
     offset = data.get("utc_offset_seconds") or 0
@@ -256,9 +273,11 @@ def forecast(data, now=None):
         "code": _column(hourly, "weather_code", index), "rain_chance": _column(hourly, "precipitation_probability", index),
         "wind": _column(hourly, "wind_speed_10m", index), "wind_direction": _column(hourly, "wind_direction_10m", index),
         "uv": _column(hourly, "uv_index", index), "day": _column(hourly, "is_day", index) != 0}
-    hours = [hour(index) for index in range(start, min(start + HOURS, len(times)))]
-    for item in hours:
+    # Every hour from the current one: the next HOURS show in Today, and each day shows its own.
+    later = [hour(index) for index in range(start, len(times))]
+    for item in later:
         item["icon"] = icon(item["code"], item["day"])
+    hours = later[:HOURS]
 
     today = here - here % 86400
     day_times = [place_seconds(stamp) for stamp in daily.get("time") or []]
@@ -274,7 +293,13 @@ def forecast(data, now=None):
                      "precipitation": _column(daily, "precipitation_sum", index),
                      "wind": _column(daily, "wind_speed_10m_max", index), "uv": _column(daily, "uv_index_max", index),
                      "sunrise": place_seconds(sunrise) if sunrise else None,
-                     "sunset": place_seconds(sunset) if sunset else None})
+                     "sunset": place_seconds(sunset) if sunset else None,
+                     "feels_high": _column(daily, "apparent_temperature_max", index),
+                     "feels_low": _column(daily, "apparent_temperature_min", index),
+                     "gusts": _column(daily, "wind_gusts_10m_max", index),
+                     "wind_direction": _column(daily, "wind_direction_10m_dominant", index),
+                     "humidity": _column(daily, "relative_humidity_2m_mean", index),
+                     "hours": [item for item in later if moment <= item["time"] < moment + 86400]})
 
     current = dict(hours[0], estimated=True, precipitation=None)
     block = data.get("current") or {}

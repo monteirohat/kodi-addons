@@ -1,4 +1,5 @@
 """Weather window: the sections and the weather now on the left, and today, the next days or the location on the right.
+OK on a day of Next days opens the screen of that day, in day.py.
 
 The last forecast shows at once. A worker fetches a new one when it is older than 30 minutes, and when that fails it
 keeps the last one on the screen, says from when it is, and tries again by itself after a while.
@@ -12,7 +13,8 @@ import xbmc
 import xbmcgui
 
 from resources.lib import kodi, store, weather
-from resources.lib.kodi import PROFILE, TITLE, text
+from resources.lib.day import DayWindow
+from resources.lib.kodi import PROFILE, TITLE, text, weather_icon
 
 MEDIA = kodi.MEDIA
 ACTION_LEFT, ACTION_RIGHT, ACTION_UP, ACTION_DOWN = 1, 2, 3, 4
@@ -22,10 +24,6 @@ BUTTONS, SEARCH_BUTTON, KODI_BUTTON, UPDATE_BUTTON = 500, 501, 502, 503
 SECTIONS = [("today", 30001), ("days", 30002), ("place", 30003)]
 # The window shows the weather of the hour again every minute, from the forecast it has.
 TICK_SECONDS = 60
-
-
-def weather_icon(name):
-    return os.path.join(MEDIA, "weather-%s.png" % name)
 
 
 def notify(message):
@@ -54,6 +52,9 @@ class MainWindow(xbmcgui.WindowXML):
         self.fetching = False
         self.shown = None
         self.worker = None
+        # The dates of the days of Next days, and the screen of a day while it is open.
+        self.day_dates = []
+        self.day_window = None
 
     def onInit(self):
         if self.loaded:
@@ -98,7 +99,8 @@ class MainWindow(xbmcgui.WindowXML):
             return 0
         if self.failures:
             return self.last_try + weather.retry_delay(self.failures)
-        if self.saved:
+        # A forecast kept by an older version, without the details of the days, is fetched again at once.
+        if self.saved and weather.is_complete(self.saved["data"]):
             return self.saved["fetched"] + store.REFRESH_SECONDS
         return 0
 
@@ -154,6 +156,8 @@ class MainWindow(xbmcgui.WindowXML):
             self.show_hours(result)
             self.show_days(result)
         self.show_titles(result)
+        if self.day_window:
+            self.day_window.refresh()
 
     def show_current(self, result):
         self.setProperty("has_weather", "true" if result else "")
@@ -182,6 +186,13 @@ class MainWindow(xbmcgui.WindowXML):
 
     def show_status(self):
         """The line under the weather now: when it was updated, or what went wrong."""
+        status, message, failed = self.status()
+        self.setProperty("status", status)
+        self.setProperty("message", message if not self.saved else "")
+        self.setProperty("failed", failed)
+
+    def status(self):
+        """The line of the status, the message that shows without a forecast, and "true" when the last try failed."""
         if not self.place:
             status, message = text(30055), text(30056)
         elif self.fetching:
@@ -194,9 +205,7 @@ class MainWindow(xbmcgui.WindowXML):
             status, message = text(30052, kodi.updated(self.saved["fetched"])), ""
         else:
             status, message = text(30050), text(30050)
-        self.setProperty("status", status)
-        self.setProperty("message", message if not self.saved else "")
-        self.setProperty("failed", "true" if self.failures and not self.fetching else "")
+        return status, message, "true" if self.failures and not self.fetching else ""
 
     def show_hours(self, result):
         items = []
@@ -213,6 +222,7 @@ class MainWindow(xbmcgui.WindowXML):
 
     def show_days(self, result):
         items = []
+        self.day_dates = [day["date"] for day in result["days"]] if result else []
         for day in result["days"] if result else []:
             item = xbmcgui.ListItem(kodi.day_name(day["date"], result["today"]), text(weather.condition(day["code"])))
             item.setArt({"icon": weather_icon(day["icon"])})
@@ -295,6 +305,8 @@ class MainWindow(xbmcgui.WindowXML):
     def onClick(self, control_id):
         if control_id == GROUPS:
             self.focus_section()
+        elif control_id == DAYS:
+            self.open_day()
         elif control_id == SEARCH_BUTTON:
             self.search_place()
         elif control_id == KODI_BUTTON:
@@ -303,6 +315,31 @@ class MainWindow(xbmcgui.WindowXML):
             with self.lock:
                 self.failures, self.wanted = 0, True
             self.wake.set()
+
+    def open_day(self):
+        """Open the screen of the selected day of Next days. Back from it selects the day it showed last."""
+        index = self.day_list.getSelectedPosition()
+        if not 0 <= index < len(self.day_dates):
+            return
+        window = DayWindow("script-easy-weather-day.xml", kodi.PATH, "default", "1080i")
+        window.source, window.lock, window.date = self.day_source, self.lock, self.day_dates[index]
+        self.day_window = window
+        try:
+            window.doModal()
+        finally:
+            self.day_window = None
+        with self.lock:
+            if window.date in self.day_dates:
+                self.day_list.selectItem(self.day_dates.index(window.date))
+        del window
+
+    def day_source(self):
+        """What the screen of a day shows: the forecast now, the place, the units and the line of the status."""
+        with self.lock:
+            result = weather.forecast(self.saved["data"]) if self.saved else None
+            status, _, failed = self.status()
+            return {"result": result, "place": self.place, "units": self.units, "status": status, "failed": failed,
+                    "fetched": self.saved and self.saved["fetched"]}
 
     def search_place(self):
         query = xbmcgui.Dialog().input(text(30070)).strip()
