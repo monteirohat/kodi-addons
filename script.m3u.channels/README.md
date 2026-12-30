@@ -190,6 +190,7 @@ Easy Channel stores its data in Kodi's add-on data folder, `userdata/addon_data/
 | `recents.json` | Channels watched last, shown in **Recent**. |
 | `group_names.json` | Names given to groups with **Rename group**. |
 | `repositories.json` | GitHub repositories, once the suggested ones are changed. |
+| `renderer.json` | Exists only while Easy Channel is open and has changed Kodi's **PRIME Render Method**. |
 
 Easy Channel connects only to the addresses of your lists and streams, and to `api.github.com` and `raw.githubusercontent.com` when you search a repository. It sends no usage data.
 
@@ -197,7 +198,8 @@ Easy Channel connects only to the addresses of your lists and streams, and to `a
 
 - A check confirms that a stream server answers, not that the channel plays. Channels that pass a check can still fail, and are then offered for removal after playback.
 - Kodi's own dialogs, such as confirmations, selection lists and the keyboard, use the style of the current skin.
-- Screenshots on a Raspberry Pi do not capture video, so the preview area appears empty in captures even while a channel plays.
+- On a Raspberry Pi connected to a 4K screen, Easy Channel changes Kodi's video setting **PRIME Render Method** while it is open, as Kodi would show only a piece of the channel in the preview, and puts it back when it closes. A channel that keeps playing after Easy Channel closes stays as it was opened.
+- Screenshots on a Raspberry Pi do not capture video on Kodi's video layer, so the preview area appears empty in captures even while a channel plays.
 
 ## Disclaimer
 
@@ -211,6 +213,7 @@ Easy Channel does not provide any content. It plays the lists you add, and you a
 | `service.py` | Background service for the TV menu. |
 | `resources/lib/assistant.py` | The tools of the AI assistant of Easy AI, declared in `resources/mcp.json`. |
 | `resources/lib/gui.py` | Main window, list manager and repository manager. |
+| `resources/lib/renderer.py` | Video setting that makes the preview show the whole channel. |
 | `resources/lib/watcher.py` | Playback, failure detection, and opening again a channel that stands still. |
 | `resources/lib/m3u.py` | M3U parsing and writing. |
 | `resources/lib/probe.py` | Stream checks. |

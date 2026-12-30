@@ -10,7 +10,7 @@ import xbmc
 import xbmcgui
 import xbmcvfs
 
-from resources.lib import github, m3u, probe, storage, tv_menu
+from resources.lib import github, m3u, probe, renderer, storage, tv_menu
 from resources.lib.watcher import Watcher
 
 
@@ -926,10 +926,18 @@ def run(arguments=()):
     home = xbmcgui.Window(10000)
     home.setProperty(tv_menu.RUNNING_PROPERTY, "open")
     try:
+        try:
+            renderer.prepare()
+        except OSError as error:
+            xbmc.log("Easy Channel: the preview was not prepared: %s" % error, xbmc.LOGWARNING)
         window = MainWindow("script-m3u-channels-main.xml", PATH, "default", "1080i")
         if len(arguments) >= 2 and arguments[0] == "play":
             window.start_channel = arguments[1]
         window.doModal()
         del window
     finally:
+        try:
+            renderer.restore()
+        except OSError as error:
+            xbmc.log("Easy Channel: the video setting was not put back: %s" % error, xbmc.LOGWARNING)
         home.clearProperty(tv_menu.RUNNING_PROPERTY)
