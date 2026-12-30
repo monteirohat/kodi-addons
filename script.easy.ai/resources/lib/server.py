@@ -7,11 +7,14 @@ it is turned on, it makes a long random key. A key shorter than MIN_SECRET chara
 cleared in the settings, is replaced by a new one.
 
 It also runs the assistants of the window, Claude Code, Codex and Antigravity (see assistants.py), whose pages, /ask,
-/signin and /siri, the server serves beside /mcp.
+/signin, /siri, /pair and /phone, the server serves beside /mcp. The pages of the phone, /pair and /phone, are also
+served with HTTPS, on the first free port after the port of the server, once the certificate of the TV is made for its
+address (see tls.py).
 """
 
 import collections
 import errno
+import os
 import secrets
 import socket
 import threading
@@ -22,7 +25,7 @@ import xbmcaddon
 import xbmcgui
 import xbmcvfs
 
-from resources.lib import addon_tools, assistants, kodi_tools, mcp, state
+from resources.lib import addon_tools, assistants, kodi_tools, mcp, state, tls
 
 
 ADDON_ID = "script.easy.ai"
@@ -37,6 +40,10 @@ KEY_GROUPS, KEY_GROUP_SIZE = 6, 5
 CHECK_SECONDS = 2
 # Seconds before a server that could not start, as on a port in use, is tried again.
 RETRY_SECONDS = 30
+# Ports after the port of the server that may serve HTTPS, the first free one, and seconds before trying again when
+# none was.
+SECURE_PORTS = 10
+SECURE_RETRY_SECONDS = 300
 IP_ADDRESS = kodi_tools.IP_ADDRESS
 INSTRUCTIONS = ("These tools control Kodi on the TV of the user, a media center. get_status tells what plays and what "
                 "the screen shows. Tools whose title starts with the name of an add-on, as Easy Movie or Easy Channel, "
@@ -104,6 +111,8 @@ class Assistant:
     """One run of the server, with its tools."""
 
     def __init__(self, addon, port, secret, with_addons, record, routes=None):
+        self.port = port
+        self.secure_failed = 0
         self.kodi = kodi_tools.KodiTools(log=log, heading=addon.getLocalizedString(30005))
         self.builtin = self.kodi.tools()
         self.server = None
@@ -131,6 +140,25 @@ class Assistant:
             return self.addons.names()
         except Exception:
             return []
+
+    def serve_securely(self, certificates, ip):
+        """Serve the pages of the phone with HTTPS too, once the certificate of the TV is ready for ip, its address."""
+        # Made again first when the address changed, or as it nears its end, while it serves.
+        if self.server.stopped or not certificates.ready(ip) or self.server.secure_port or \
+                time.time() - self.secure_failed < SECURE_RETRY_SECONDS:
+            return
+        ports = range(self.port + 1, min(self.port + 1 + SECURE_PORTS, 65536))
+        try:
+            port = self.server.start_secure(HOST, ports, certificates.context, assistants.SECURE_ROUTES)
+        except OSError as error:
+            self.secure_failed = time.time()
+            log("could not serve HTTPS: %s" % (error.strerror or error), xbmc.LOGWARNING)
+            return
+        if port:
+            log("serving the page of the phone with HTTPS on port %d" % port)
+        else:
+            self.secure_failed = time.time()
+            log("no free port for HTTPS after port %d" % self.port, xbmc.LOGWARNING)
 
     def stop(self):
         self.server.stop()
@@ -201,8 +229,9 @@ def language():
     return xbmc.getLanguage(xbmc.ENGLISH_NAME) or "English", code
 
 
-def manager(running):
-    """The assistants of the window, which reach the server through running: its port, key and tools while it runs."""
+def manager(running, certificates):
+    """The assistants of the window, which reach the server through running: its port, key and tools while it runs,
+    and certificates, its HTTPS."""
     addon = xbmcaddon.Addon(ADDON_ID)
 
     def text(number, *values):
@@ -222,8 +251,20 @@ def manager(running):
         server = running.get("assistant")
         return [tool.name for tool in server.tools()] if server else []
 
+    def tool_titles():
+        server = running.get("assistant")
+        return {tool.name: getattr(tool, "short_title", None) or tool.title or tool.name
+                for tool in server.tools()} if server else {}
+
+    def secure():
+        server = running.get("assistant")
+        port = server.server.secure_port if server and not server.server.stopped else None
+        if not port or not certificates.serves(network_ip()):
+            return None
+        return {"port": port, "authority": certificates.authority(), "name": certificates.name()}
+
     return assistants.Manager(xbmcvfs.translatePath(addon.getAddonInfo("profile")), text, language, log, shown,
-                              endpoint, network_ip, tool_names)
+                              endpoint, network_ip, tool_names, tool_titles, secure)
 
 
 def run():
@@ -232,7 +273,9 @@ def run():
     record.save()
     # What the assistants of the window reach the server by.
     serving = {"assistant": None, "port": 0, "secret": ""}
-    helpers = manager(serving)
+    profile = xbmcvfs.translatePath(xbmcaddon.Addon(ADDON_ID).getAddonInfo("profile"))
+    certificates = tls.Certificates(os.path.join(profile, "tls"), log)
+    helpers = manager(serving, certificates)
     helpers.start()
     assistant, running, checked, first, failed_at = None, None, 0, True, 0
     while not monitor.abortRequested():
@@ -260,6 +303,8 @@ def run():
                     failed_at = 0 if assistant else time.time()
                     serving.update(assistant=assistant, port=port, secret=secret)
                 keep_address(addon, port, secret, assistant is not None)
+                if assistant:
+                    assistant.serve_securely(certificates, network_ip())
             except Exception as error:
                 log("the settings could not be applied: %s" % mcp.scrubbed(error), xbmc.LOGWARNING)
             first = False

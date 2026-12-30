@@ -319,6 +319,7 @@
           <visible>!Control.HasFocus(600) + String.IsEqual(ListItem.Property(kind),note)</visible>
         </control>
       </focusedlayout>
+      <visible>String.IsEmpty(Window.Property(phone))</visible>
     </control>
     <control type="label">
       <left>72</left>
@@ -331,12 +332,12 @@
       <font>font13</font>
       <textcolor>FF9C9EA6</textcolor>
       <label>$INFO[Window.Property(chat_empty)]</label>
-      <visible>!String.IsEmpty(Window.Property(chat_empty))</visible>
+      <visible>String.IsEmpty(Window.Property(phone)) + !String.IsEmpty(Window.Property(chat_empty))</visible>
     </control>
     <control type="button" id="601">
       <left>72</left>
       <top>956</top>
-      <width>432</width>
+      <width>342</width>
       <height>64</height>
       <onup>600</onup>
       <ondown>noop</ondown>
@@ -349,11 +350,12 @@
       <focusedcolor>FFFFFFFF</focusedcolor>
       <texturefocus border="16" colordiffuse="FF4682B4">panel.png</texturefocus>
       <texturenofocus border="16" colordiffuse="FF222328">panel.png</texturenofocus>
+      <visible>String.IsEmpty(Window.Property(phone))</visible>
     </control>
     <control type="button" id="602">
-      <left>520</left>
+      <left>430</left>
       <top>956</top>
-      <width>432</width>
+      <width>342</width>
       <height>64</height>
       <onup>600</onup>
       <ondown>noop</ondown>
@@ -366,11 +368,12 @@
       <focusedcolor>FFFFFFFF</focusedcolor>
       <texturefocus border="16" colordiffuse="FF4682B4">panel.png</texturefocus>
       <texturenofocus border="16" colordiffuse="FF222328">panel.png</texturenofocus>
+      <visible>String.IsEmpty(Window.Property(phone))</visible>
     </control>
     <control type="button" id="603">
-      <left>968</left>
+      <left>788</left>
       <top>956</top>
-      <width>432</width>
+      <width>342</width>
       <height>64</height>
       <onup>600</onup>
       <ondown>noop</ondown>
@@ -383,15 +386,34 @@
       <focusedcolor>FFFFFFFF</focusedcolor>
       <texturefocus border="16" colordiffuse="FF4682B4">panel.png</texturefocus>
       <texturenofocus border="16" colordiffuse="FF222328">panel.png</texturenofocus>
+      <visible>String.IsEmpty(Window.Property(phone))</visible>
     </control>
     <control type="button" id="604">
-      <left>1416</left>
+      <left>1146</left>
       <top>956</top>
-      <width>432</width>
+      <width>342</width>
       <height>64</height>
       <onup>600</onup>
       <ondown>noop</ondown>
       <onleft>603</onleft>
+      <onright>605</onright>
+      <font>font13</font>
+      <align>center</align>
+      <aligny>center</aligny>
+      <textcolor>FFF4F4F5</textcolor>
+      <focusedcolor>FFFFFFFF</focusedcolor>
+      <texturefocus border="16" colordiffuse="FF4682B4">panel.png</texturefocus>
+      <texturenofocus border="16" colordiffuse="FF222328">panel.png</texturenofocus>
+      <visible>String.IsEmpty(Window.Property(phone))</visible>
+    </control>
+    <control type="button" id="605">
+      <left>1504</left>
+      <top>956</top>
+      <width>344</width>
+      <height>64</height>
+      <onup>600</onup>
+      <ondown>noop</ondown>
+      <onleft>604</onleft>
       <onright>noop</onright>
       <font>font13</font>
       <align>center</align>
@@ -400,6 +422,84 @@
       <focusedcolor>FFFFFFFF</focusedcolor>
       <texturefocus border="16" colordiffuse="FF4682B4">panel.png</texturefocus>
       <texturenofocus border="16" colordiffuse="FF222328">panel.png</texturenofocus>
+      <visible>String.IsEmpty(Window.Property(phone))</visible>
+    </control>
+    <control type="image">
+      <left>72</left>
+      <top>236</top>
+      <width>440</width>
+      <height>440</height>
+      <texture border="16" colordiffuse="FFFFFFFF">panel.png</texture>
+      <visible>!String.IsEmpty(Window.Property(phone))</visible>
+    </control>
+    <control type="image">
+      <left>82</left>
+      <top>246</top>
+      <width>420</width>
+      <height>420</height>
+      <aspectratio>keep</aspectratio>
+      <texture>$INFO[Window.Property(phone_qr)]</texture>
+      <visible>!String.IsEmpty(Window.Property(phone))</visible>
+    </control>
+    <control type="label">
+      <left>550</left>
+      <top>236</top>
+      <width>1298</width>
+      <height>50</height>
+      <aligny>center</aligny>
+      <font>font13</font>
+      <textcolor>FF3B8BFF</textcolor>
+      <label>$INFO[Window.Property(phone_title)]</label>
+      <visible>!String.IsEmpty(Window.Property(phone))</visible>
+    </control>
+    <control type="textbox">
+      <left>550</left>
+      <top>296</top>
+      <width>1298</width>
+      <height>300</height>
+      <font>font12</font>
+      <textcolor>FFF4F4F5</textcolor>
+      <label>$INFO[Window.Property(phone_steps)]</label>
+      <visible>!String.IsEmpty(Window.Property(phone))</visible>
+    </control>
+    <control type="label">
+      <left>550</left>
+      <top>606</top>
+      <width>1298</width>
+      <height>70</height>
+      <aligny>center</aligny>
+      <font>font32_title</font>
+      <textcolor>FFF4F4F5</textcolor>
+      <label>$INFO[Window.Property(phone_code)]</label>
+      <visible>!String.IsEmpty(Window.Property(phone))</visible>
+    </control>
+    <control type="textbox">
+      <left>72</left>
+      <top>700</top>
+      <width>1776</width>
+      <height>230</height>
+      <font>font12</font>
+      <textcolor>FF9C9EA6</textcolor>
+      <label>$INFO[Window.Property(phone_status)]</label>
+      <visible>!String.IsEmpty(Window.Property(phone))</visible>
+    </control>
+    <control type="button" id="606">
+      <left>72</left>
+      <top>956</top>
+      <width>392</width>
+      <height>64</height>
+      <onup>noop</onup>
+      <ondown>noop</ondown>
+      <onleft>noop</onleft>
+      <onright>noop</onright>
+      <font>font13</font>
+      <align>center</align>
+      <aligny>center</aligny>
+      <textcolor>FFF4F4F5</textcolor>
+      <focusedcolor>FFFFFFFF</focusedcolor>
+      <texturefocus border="16" colordiffuse="FF4682B4">panel.png</texturefocus>
+      <texturenofocus border="16" colordiffuse="FF222328">panel.png</texturenofocus>
+      <visible>!String.IsEmpty(Window.Property(phone))</visible>
     </control>
   </controls>
 </window>

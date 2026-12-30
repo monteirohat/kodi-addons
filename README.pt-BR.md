@@ -316,6 +316,7 @@ Leia o [guia do Easy Bluetooth](script.easy.bluetooth/README.md) para conhecer c
 <br clear="left">
 
 - Ligado na sua janela, ele deixa um assistente da sua rede ver o que está tocando, pausar, avançar, mudar o volume, as legendas e o áudio, buscar na biblioteca, abrir add-ons e apertar as teclas do controle remoto.
+- O assistente também pode rodar na própria TV, com a IA que você configurar no Easy AI: **Assistente** na tela inicial do skin Monteiro abre a conversa, feita com o controle remoto, por voz com um atalho da Siri ou por um celular que lê um QR code, onde você digita ou conversa com ele por voz.
 - Com o Easy Movie, o assistente busca no catálogo, lista as fontes de um título, adiciona, pausa e remove downloads e toca filmes e episódios. Com o Easy Channel, ele lista e toca canais.
 - A janela mostra se ele está rodando, o endereço privado com a chave secreta, as ferramentas por add-on, as últimas chamadas e como conectar o Claude e o ChatGPT. O skin Monteiro abre o Easy AI pelo **IA**, a última das seções das configurações.
 

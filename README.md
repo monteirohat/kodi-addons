@@ -316,6 +316,7 @@ Read the [Easy Bluetooth guide](script.easy.bluetooth/README.md) for every featu
 <br clear="left">
 
 - Turned on in its window, it lets an assistant on your network see what plays, pause, seek, change the volume, the subtitles and the audio, search the library, open add-ons and press the keys of the remote.
+- The assistant can also run on the TV itself, with the AI you set up in Easy AI: **Assistant** on the home screen of the Monteiro skin opens the conversation, asked with the remote, by voice through a Siri shortcut, or from a phone that reads a QR code, where you type or talk with it by voice.
 - With Easy Movie, the assistant searches the catalog, lists the sources of a title, adds, pauses and removes downloads and plays movies and episodes. With Easy Channel, it lists and plays channels.
 - The window shows whether it runs, the private address with its secret key, the tools by add-on, the last calls and how to connect Claude and ChatGPT. The Monteiro skin opens it from **AI**, the last of the settings sections.
 

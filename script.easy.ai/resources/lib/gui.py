@@ -1,7 +1,8 @@
 """Easy AI window: the sections and the switch of the assistant on the left; on the right the conversation with the
-assistant, the assistants to install and sign in, Siri, the status of the server, its tools, last calls or how to
-connect it. The service runs the server and the assistants; this window changes the settings, reads what the service
-writes in the profile, and asks it to do things by command files (see assistants.py).
+assistant, with the QR code that opens it on a phone, the assistants to install and sign in, Siri, the status of the
+server, its tools, last calls or how to connect it. The service runs the server and the assistants; this window
+changes the settings, reads what the service writes in the profile, and asks it to do things by command files (see
+assistants.py).
 
 ChatWindow is the conversation alone, which RunScript(script.easy.ai,chat) opens, as the home screen of the Monteiro
 skin does. In both, the keyboard opens again by itself after an answer to a message typed on the TV, with the answer in
@@ -17,7 +18,7 @@ import xbmc
 import xbmcaddon
 import xbmcgui
 
-from resources.lib import addon_tools, agents, kodi_tools, mcp, server, state
+from resources.lib import addon_tools, agents, assistants, kodi_tools, mcp, server, state
 
 
 ADDON = xbmcaddon.Addon()
@@ -29,6 +30,7 @@ ACTION_BACK = (10, 92)
 GROUPS, DETAILS, TOOLS, CALLS = 200, 300, 400, 450
 POWER_BUTTON, KEY_BUTTON, NEW_KEY_BUTTON, PORT_BUTTON, ADDON_TOOLS_BUTTON = 210, 501, 502, 503, 504
 CHAT, ASK_BUTTON, STOP_BUTTON, NEW_CHAT_BUTTON, CHOOSE_BUTTON = 600, 601, 602, 603, 604
+PHONE_BUTTON, CLOSE_PHONE_BUTTON = 605, 606
 AGENTS, UPDATE_BUTTON, SIGN_OUT_BUTTON, CHECK_BUTTON = 700, 701, 702, 703
 TYPE_CODE_BUTTON, CANCEL_SIGN_IN_BUTTON = 711, 712
 SIRI_BUTTON, CLOSE_SIRI_BUTTON = 721, 722
@@ -44,11 +46,10 @@ OUTCOMES = {"ok": 30051, "failed": 30052, "invalid": 30052, "refused": 30053}
 MIN_PORT, MAX_PORT = 1024, 65535
 # Letters of a line of the conversation, and of a step, whose font is smaller.
 CHAT_COLUMNS, STEP_COLUMNS = 74, 92
-# What the steps of the tools of Kodi are called in the conversation.
-STEPS = {"get_status": 30500, "play_pause": 30501, "stop_playback": 30502, "seek": 30503, "set_volume": 30504,
-         "set_subtitles": 30505, "set_audio_language": 30506, "notify": 30507, "search_library": 30508,
-         "play_library_item": 30509, "list_addons": 30510, "open_addon": 30511, "open_screen": 30512,
-         "press_button": 30513, "type_text": 30514, "restart_kodi": 30515, "reboot_device": 30516}
+# What the steps of the tools of Kodi are called in the conversation, as on the page of the phone.
+STEPS = assistants.STEPS
+# Where a message was asked, when not on the TV: what the conversation says of it.
+VIA = {"voice": 30613, "phone": 30622}
 # The plans of each assistant, and about how many MB its program is.
 PLANS = {"claude": 30730, "codex": 30731, "antigravity": 30732}
 SIZES = {"claude": 350, "codex": 130, "antigravity": 120}
@@ -165,6 +166,7 @@ class MainWindow(xbmcgui.WindowXML):
         self.updated = 0
         self.signing = False
         self.siri_on = False
+        self.phone_on = False
         self.lock = threading.RLock()
         self.monitor = xbmc.Monitor()
 
@@ -184,7 +186,8 @@ class MainWindow(xbmcgui.WindowXML):
         for control, string_id in ((NEW_KEY_BUTTON, 30032), (PORT_BUTTON, 30033), (ASK_BUTTON, 30610),
                                    (STOP_BUTTON, 30611), (NEW_CHAT_BUTTON, 30612), (UPDATE_BUTTON, 30711),
                                    (SIGN_OUT_BUTTON, 30712), (CHECK_BUTTON, 30713), (TYPE_CODE_BUTTON, 30714),
-                                   (CANCEL_SIGN_IN_BUTTON, 30715), (SIRI_BUTTON, 30771), (CLOSE_SIRI_BUTTON, 30775)):
+                                   (CANCEL_SIGN_IN_BUTTON, 30715), (SIRI_BUTTON, 30771), (CLOSE_SIRI_BUTTON, 30775),
+                                   (PHONE_BUTTON, 30622), (CLOSE_PHONE_BUTTON, 30775)):
             self.getControl(control).setLabel(text(string_id))
         self.group_list.addItems([xbmcgui.ListItem(text(label)) for _, label in SECTIONS])
         self.load_tools()
@@ -265,6 +268,7 @@ class MainWindow(xbmcgui.WindowXML):
                 return
             if self.section == "chat":
                 self.show_chat()
+                self.show_phone()
             elif self.section == "assistants":
                 self.show_assistants()
             elif self.section == "siri":
@@ -401,7 +405,7 @@ class MainWindow(xbmcgui.WindowXML):
             if kind == "user":
                 if lines:
                     lines.append(("space", "", "", "", number))
-                tag = text(30613) if row.get("via") == "voice" else ""
+                tag = text(VIA[row["via"]]) if row.get("via") in VIA else ""
                 for index, line in enumerate(wrapped(row.get("text"), self.chat_columns)):
                     lines.append(("user", line, tag if index == 0 else "", "", number))
             elif kind == "step":
@@ -546,15 +550,15 @@ class MainWindow(xbmcgui.WindowXML):
 
     def see_end(self):
         """Keep the answer to show in the keyboard, when the last message just ended with an answer to a message typed
-        on the TV. Not after Siri, nor after Stop, New chat or an error, which leave no answer, nor for a message that
-        ended before the window opened."""
+        on the TV. Not after Siri or the phone, nor after Stop, New chat or an error, which leave no answer, nor for a
+        message that ended before the window opened."""
         ended = self.chat.get("ended") or {}
         mark = ended.get("time")
         if not self.ends_seen or not mark or mark == self.ended:
             return
         self.ended = mark
         quiet, self.quiet = self.quiet, False
-        if not quiet and ended.get("via") != "voice" and ended.get("answer"):
+        if not quiet and not ended.get("via") and ended.get("answer"):
             self.reply = (ended.get("agent") or "", ended["answer"])
 
     def seen_ends(self):
@@ -563,9 +567,10 @@ class MainWindow(xbmcgui.WindowXML):
         self.ends_seen = True
 
     def in_view(self):
-        """Whether the conversation is on the screen with nothing over it: no other window, dialog or screensaver."""
+        """Whether the conversation is on the screen with nothing over it: no other window, dialog or screensaver, nor
+        the QR code of the phone."""
         try:
-            return not self.closing and self.section == "chat" and not self.typing and \
+            return not self.closing and self.section == "chat" and not self.typing and not self.phone_on and \
                 xbmcgui.getCurrentWindowId() == self.window_id and \
                 xbmcgui.getCurrentWindowDialogId() == NO_DIALOG and \
                 not xbmc.getCondVisibility("System.ScreenSaverActive")
@@ -765,6 +770,40 @@ class MainWindow(xbmcgui.WindowXML):
                     self.setFocusId(SIRI_BUTTON)
         self.setProperty("siri_help", text(30770))
 
+    # The conversation on a phone
+
+    def show_phone(self):
+        """The QR code of the page that opens the conversation on a phone, over the conversation, until a phone opens
+        it, with Close."""
+        current = self.service.get("phone")
+        if current and (current.get("expires") or 0) > time.time():
+            minutes = max(int((current["expires"] - time.time() + 59) // 60), 0)
+            self.setProperty("phone_qr", current.get("qr") or "")
+            self.setProperty("phone_title", text(30776))
+            self.setProperty("phone_steps", text(30777, current.get("address", "")))
+            self.setProperty("phone_code", "")
+            self.setProperty("phone_status", text(30774, minutes))
+            self.setProperty("phone", "true")
+            if not self.phone_on:
+                self.phone_on = True
+                if self.getFocusId() != GROUPS:
+                    self.setFocusId(CLOSE_PHONE_BUTTON)
+        else:
+            self.setProperty("phone", "")
+            if self.phone_on:
+                self.phone_on = False
+                if self.getFocusId() in (CLOSE_PHONE_BUTTON, 0):
+                    self.setFocusId(PHONE_BUTTON)
+
+    def set_up_phone(self):
+        if not ready_key(self.service):
+            self.no_assistant()
+            return
+        if not self.wait_for_server():
+            xbmcgui.Dialog().ok(TITLE, text(30307))
+            return
+        state.command("phone")
+
     def set_up_siri(self):
         if not ready_key(self.service):
             xbmcgui.Dialog().ok(TITLE, text(30604))
@@ -817,7 +856,7 @@ class MainWindow(xbmcgui.WindowXML):
     def focus_section(self):
         self.follow_group()
         if self.section == "chat":
-            self.setFocusId(CHAT if self.chat_lines else ASK_BUTTON)
+            self.setFocusId(CLOSE_PHONE_BUTTON if self.phone_on else CHAT if self.chat_lines else ASK_BUTTON)
         elif self.section == "assistants":
             self.setFocusId(CANCEL_SIGN_IN_BUTTON if self.signing else AGENTS)
         elif self.section == "siri":
@@ -897,6 +936,10 @@ class MainWindow(xbmcgui.WindowXML):
             self.set_up_siri()
         elif control_id == CLOSE_SIRI_BUTTON:
             state.command("close_siri")
+        elif control_id == PHONE_BUTTON:
+            self.set_up_phone()
+        elif control_id == CLOSE_PHONE_BUTTON:
+            state.command("close_phone")
 
     # Actions
 
@@ -933,15 +976,17 @@ class MainWindow(xbmcgui.WindowXML):
     def close_window(self):
         self.closing = True
         if self.siri_on:
-            # The page of Siri, with the key, ends with the window.
+            # The page of Siri, with the key, ends with the window, and so does the QR code of the phone.
             state.command("close_siri")
+        if self.phone_on:
+            state.command("close_phone")
         self.close()
 
 
 class ChatWindow(MainWindow):
-    """The conversation alone, across the screen, with Ask, Stop, New chat and the assistant: it opens at its end, on
-    Ask, and Back closes it. What needs the whole window, as installing or signing in an assistant, opens it on AI
-    assistants (see run)."""
+    """The conversation alone, across the screen, with Ask, Stop, New chat, the assistant and Phone: it opens at its
+    end, on Ask, and Back closes it. What needs the whole window, as installing or signing in an assistant, opens it
+    on AI assistants (see run)."""
     # The list is 1776 wide, against 1240 in the window, with a little room to spare for wide letters.
     chat_columns, step_columns = 104, 132
 
@@ -952,13 +997,14 @@ class ChatWindow(MainWindow):
         self.window_id = xbmcgui.getCurrentWindowId()
         clear_reply()
         self.chat_list = self.getControl(CHAT)
-        for control, string_id in ((ASK_BUTTON, 30610), (STOP_BUTTON, 30611), (NEW_CHAT_BUTTON, 30612)):
+        for control, string_id in ((ASK_BUTTON, 30610), (STOP_BUTTON, 30611), (NEW_CHAT_BUTTON, 30612),
+                                   (PHONE_BUTTON, 30622), (CLOSE_PHONE_BUTTON, 30775)):
             self.getControl(control).setLabel(text(string_id))
         self.setProperty("section", "chat")
         self.load_tools()
         self.update()
         self.seen_ends()
-        self.setFocusId(ASK_BUTTON)
+        self.setFocusId(CLOSE_PHONE_BUTTON if self.phone_on else ASK_BUTTON)
         state.command("refresh")
         threading.Thread(target=self.loop, daemon=True).start()
 

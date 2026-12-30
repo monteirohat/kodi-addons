@@ -404,6 +404,154 @@ msgctxt "#30429"
 msgid "The address holds the key of Easy AI: whoever has it can control the TV from your network. This page opens on this phone only, for ten minutes. If the key leaks, choose New key in Status, then add the shortcut again."
 msgstr ""
 
+msgctxt "#30450"
+msgid "Ask {0} what you want"
+msgstr ""
+
+msgctxt "#30451"
+msgid "Ask what you want, as “pause the movie” or “put on the CNN channel”, and the TV does it. Talk or type. The steps and the answers show here, and in Assistant on the TV."
+msgstr ""
+
+msgctxt "#30452"
+msgid "Type or dictate"
+msgstr ""
+
+msgctxt "#30453"
+msgid "Send"
+msgstr ""
+
+msgctxt "#30454"
+msgid "Speak"
+msgstr ""
+
+msgctxt "#30455"
+msgid "Listening…"
+msgstr ""
+
+msgctxt "#30456"
+msgid "To speak, use the microphone of the keyboard."
+msgstr ""
+
+msgctxt "#30457"
+msgid "Read the answers aloud"
+msgstr ""
+
+msgctxt "#30458"
+msgid "On the TV"
+msgstr ""
+
+msgctxt "#30459"
+msgid "No connection with the TV. Trying again…"
+msgstr ""
+
+msgctxt "#30460"
+msgid "This address no longer works. On the TV, choose Phone in Assistant and scan the code again."
+msgstr ""
+
+msgctxt "#30461"
+msgid "Add this page to the Home Screen to come back to it: on the iPhone, tap Share, then Add to Home Screen; on Android, open the menu of the browser, then Add to Home screen."
+msgstr ""
+
+msgctxt "#30462"
+msgid "The address of this page holds the key of Easy AI: whoever has it can control the TV from your network, so do not share it. If it leaks, choose New key in Status on the TV, then scan the code of Phone again."
+msgstr ""
+
+msgctxt "#30463"
+msgid "OK"
+msgstr ""
+
+msgctxt "#30464"
+msgid "Install the certificate of the TV"
+msgstr ""
+
+msgctxt "#30465"
+msgid "With it, this page opens on a secure connection, where you can talk with the assistant by voice: it listens, answers aloud and listens again. The TV made this certificate itself, and it works only for the addresses of home networks, never for a site on the internet."
+msgstr ""
+
+msgctxt "#30466"
+msgid "Tap Install, then {allow} when the iPhone asks to download a configuration profile."
+msgstr ""
+
+msgctxt "#30467"
+msgid "Open {profiles}, tap {name}, and tap {install} until it is done."
+msgstr ""
+
+msgctxt "#30468"
+msgid "Open {trust}, turn on {name}, and tap {continue}."
+msgstr ""
+
+msgctxt "#30469"
+msgid "Come back to this page and tap Continue."
+msgstr ""
+
+msgctxt "#30470"
+msgid "On Android, tap Download, then open {android} and choose the file easy-ai-tv.cer. The names vary a little from phone to phone. Then come back to this page and tap Continue."
+msgstr ""
+
+msgctxt "#30471"
+msgid "Install"
+msgstr ""
+
+msgctxt "#30472"
+msgid "Download"
+msgstr ""
+
+msgctxt "#30473"
+msgid "Continue"
+msgstr ""
+
+msgctxt "#30474"
+msgid "Go on without the certificate"
+msgstr ""
+
+msgctxt "#30475"
+msgid "The phone does not trust the certificate yet. Do the steps above, then tap Continue."
+msgstr ""
+
+msgctxt "#30476"
+msgid "Without it, the page works the same, but to speak you use the microphone of the keyboard."
+msgstr ""
+
+msgctxt "#30477"
+msgid "Checking the connection with the TV…"
+msgstr ""
+
+msgctxt "#30478"
+msgid "Talk by voice"
+msgstr ""
+
+msgctxt "#30479"
+msgid "Thinking…"
+msgstr ""
+
+msgctxt "#30480"
+msgid "Answering…"
+msgstr ""
+
+msgctxt "#30481"
+msgid "Tap to talk"
+msgstr ""
+
+msgctxt "#30482"
+msgid "End"
+msgstr ""
+
+msgctxt "#30483"
+msgid "The TV is busy. Waiting…"
+msgstr ""
+
+msgctxt "#30484"
+msgid "Bye!"
+msgstr ""
+
+msgctxt "#30485"
+msgid "Tap to interrupt"
+msgstr ""
+
+msgctxt "#30486"
+msgid "No connection with the TV. Tap to try again."
+msgstr ""
+
 msgctxt "#30500"
 msgid "Looks at the TV"
 msgstr ""
@@ -477,7 +625,7 @@ msgid "{0} is answering…"
 msgstr ""
 
 msgctxt "#30602"
-msgid "Ask {0} what you want, here or with Siri"
+msgid "Ask {0} what you want, here, on the phone or with Siri"
 msgstr ""
 
 msgctxt "#30603"
@@ -493,7 +641,7 @@ msgid "Easy AI is off. Choose Ask to turn it on and ask the assistant."
 msgstr ""
 
 msgctxt "#30606"
-msgid "Choose Ask and say what you want, as “pause the movie” or “what is downloading?”. You can also ask from an iPhone, with Siri."
+msgid "Choose Ask and say what you want, as “pause the movie” or “what is downloading?”. You can also ask from a phone, with Phone, or from an iPhone, with Siri."
 msgstr ""
 
 msgctxt "#30610"
@@ -542,6 +690,10 @@ msgstr ""
 
 msgctxt "#30621"
 msgid "Open AI assistants"
+msgstr ""
+
+msgctxt "#30622"
+msgid "Phone"
 msgstr ""
 
 msgctxt "#30701"
@@ -681,7 +833,7 @@ msgid "Code of the sign-in page"
 msgstr ""
 
 msgctxt "#30770"
-msgid "[B]Ask the TV by voice[/B][CR]A shortcut of the Shortcuts app on an iPhone sends what you say to the assistant of Easy AI, which does it on the TV, and Siri reads the answer aloud. Say “Hey Siri, TV”, then what you want, as “pause the movie” or “what is downloading?”. The TV shows what was asked and the answer, and so does Assistant.[CR][CR]It needs Easy AI on and an assistant ready in AI assistants, and costs nothing beyond your account with that assistant. The iPhone must be on the network of the TV.[CR][CR]Choose Set up Siri and scan the QR code with the iPhone: its page has the address and the key to copy into the shortcut, and the steps, so nothing is typed. The key never shows on the TV."
+msgid "[B]Ask the TV by voice[/B][CR]A shortcut of the Shortcuts app on an iPhone sends what you say to the assistant of Easy AI, which does it on the TV, and Siri reads the answer aloud. Say “Hey Siri, TV”, then what you want, as “pause the movie” or “what is downloading?”. The TV shows what was asked and the answer, and so does Assistant.[CR][CR]It needs Easy AI on and an assistant ready in AI assistants, and costs nothing beyond your account with that assistant. The iPhone must be on the network of the TV.[CR][CR]Choose Set up Siri and scan the QR code with the iPhone: its page has the address and the key to copy into the shortcut, and the steps, so nothing is typed. The key never shows on the TV.[CR][CR]Siri hears one request at a time, so each starts with “Hey Siri, TV”. To keep talking, choose Phone in Assistant: it opens this conversation on the phone, to speak or type."
 msgstr ""
 
 msgctxt "#30771"
@@ -702,6 +854,14 @@ msgstr ""
 
 msgctxt "#30775"
 msgid "Close"
+msgstr ""
+
+msgctxt "#30776"
+msgid "Scan with the phone"
+msgstr ""
+
+msgctxt "#30777"
+msgid "Scan this code with the camera of the phone, or open this address in its browser:[CR][B]{0}[/B][CR][CR]Its page has this conversation, as it goes: speak or type there. The first time, it shows how to install the certificate of the TV, which lets it hear you. Add it to the Home Screen to come back to it. It opens on one device only."
 msgstr ""
 
 msgctxt "#30780"

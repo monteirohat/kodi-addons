@@ -1,5 +1,6 @@
 """The Siri shortcut of Easy AI: "TV", which asks what you want, sends it to the assistant of the TV and has Siri read
-the answer. One file for each language of Easy AI, in script.easy.ai/resources/shortcuts.
+the answer, then asks for more and listens again, so a conversation goes on without "Hey Siri" before each question,
+until you say no, stop or thanks. One file for each language of Easy AI, in script.easy.ai/resources/shortcuts.
 
 The shortcut holds no address and no key. The address of the TV, with its key, as http://192.168.1.20:8765/ask/<key>,
 is the one question the Shortcuts app asks when it is added; the page of Siri of Easy AI copies it.
@@ -16,6 +17,7 @@ import os
 import plistlib
 import subprocess
 import sys
+import time
 import uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -24,50 +26,91 @@ FOLDER = os.path.join(HERE, "..", "script.easy.ai", "resources", "shortcuts")
 MARK = "\ufffc"
 # Signing takes a few seconds, as the Mac asks Apple for the signature through iCloud.
 SIGN_TIMEOUT = 120
+SIGN_ATTEMPTS, SIGN_PAUSE = 4, 8
 
 TEXTS = {
-    "en": {"ask": "What do you want on the TV?",
+    "en": {"ask": "What do you want on the TV?", "more": "Anything else?",
            "question": "Paste the address of the TV, which the Siri page of Easy AI copied"},
-    "pt": {"ask": "O que você quer na TV?",
+    "pt": {"ask": "O que você quer na TV?", "more": "Mais alguma coisa?",
            "question": "Cole o endereço da TV, que a página da Siri da Easy AI copiou"},
 }
+# After each answer Siri asks for more and listens again, up to this many questions, until one of these words, in
+# either language, alone, ends the conversation.
+ROUNDS = 30
+ENOUGH = (r"^\W*(n[aã]o|no|nope|pare|parar|para|chega|stop|obrigad[oa]|valeu|tchau|nada|s[oó] isso|pronto|"
+          r"cancelar|thanks|thank you|bye|nothing|that'?s all|done|cancel)\W*$")
+# The name of the variable that holds the question being sent.
+QUESTION = "question"
 
 
-def variable(output_uuid, name):
-    """A text made of the result of an earlier action."""
+def output(output_uuid, name):
+    """The result of an earlier action, as a text."""
     return {"Value": {"string": MARK, "attachmentsByRange": {"{0, 1}": {
         "OutputUUID": output_uuid, "Type": "ActionOutput", "OutputName": name}}},
         "WFSerializationType": "WFTextTokenString"}
+
+
+def named(name):
+    """A named variable, as a text."""
+    return {"Value": {"string": MARK, "attachmentsByRange": {"{0, 1}": {"Type": "Variable", "VariableName": name}}},
+            "WFSerializationType": "WFTextTokenString"}
+
+
+def attachment(output_uuid, name):
+    """The result of an earlier action, as the input of an action."""
+    return {"Value": {"OutputUUID": output_uuid, "Type": "ActionOutput", "OutputName": name},
+            "WFSerializationType": "WFTextTokenAttachment"}
 
 
 def plain(text):
     return {"Value": {"string": text, "attachmentsByRange": {}}, "WFSerializationType": "WFTextTokenString"}
 
 
+def action(identifier, **parameters):
+    return {"WFWorkflowActionIdentifier": "is.workflow.actions." + identifier, "WFWorkflowActionParameters": parameters}
+
+
+def new_id():
+    return str(uuid.uuid4()).upper()
+
+
+def ask(prompt):
+    """Through Siri, Siri says the prompt and listens; what was said becomes the question."""
+    asked = new_id()
+    return [action("ask", UUID=asked, WFInputType="Text", WFAskActionPrompt=prompt),
+            action("setvariable", WFVariableName=QUESTION, WFInput=attachment(asked, "Provided Input"))]
+
+
 def shortcut(language):
     texts = TEXTS[language]
-    asked, answered = str(uuid.uuid4()).upper(), str(uuid.uuid4()).upper()
-    actions = [
-        # Through Siri, Siri says the question and listens.
-        {"WFWorkflowActionIdentifier": "is.workflow.actions.ask",
-         "WFWorkflowActionParameters": {"UUID": asked, "WFInputType": "Text", "WFAskActionPrompt": texts["ask"]}},
+    loop, enough, matched, answered = new_id(), new_id(), new_id(), new_id()
+    actions = ask(texts["ask"]) + [
+        action("repeat.count", GroupingIdentifier=loop, WFControlFlowMode=0, WFRepeatCount=ROUNDS),
+        # A no, a thanks or a stop ends it.
+        action("text.match", UUID=matched, WFMatchTextPattern=ENOUGH, WFMatchTextCaseSensitive=False,
+               text=named(QUESTION)),
+        action("conditional", GroupingIdentifier=enough, WFControlFlowMode=0, WFCondition=100,
+               WFInput={"Type": "Variable", "Variable": attachment(matched, "Matches")}),
+        action("exit"),
+        action("conditional", GroupingIdentifier=enough, WFControlFlowMode=2),
         # /ask takes the question as a form, text=..., and answers in plain text, made to be read aloud.
-        {"WFWorkflowActionIdentifier": "is.workflow.actions.downloadurl",
-         "WFWorkflowActionParameters": {
-             "UUID": answered, "WFURL": "", "WFHTTPMethod": "POST", "WFHTTPBodyType": "Form", "ShowHeaders": False,
-             "WFFormValues": {"Value": {"WFDictionaryFieldValueItems": [
-                 {"WFItemType": 0, "WFKey": plain("text"), "WFValue": variable(asked, "Provided Input")}]},
-                 "WFSerializationType": "WFDictionaryFieldValue"}}},
-        # Through Siri, Siri reads the result.
-        {"WFWorkflowActionIdentifier": "is.workflow.actions.showresult",
-         "WFWorkflowActionParameters": {"Text": variable(answered, "Contents of URL")}},
+        action("downloadurl", UUID=answered, WFURL="", WFHTTPMethod="POST", WFHTTPBodyType="Form", ShowHeaders=False,
+               WFFormValues={"Value": {"WFDictionaryFieldValueItems": [
+                   {"WFItemType": 0, "WFKey": plain("text"), "WFValue": named(QUESTION)}]},
+                   "WFSerializationType": "WFDictionaryFieldValue"}),
+        # Through Siri, Siri reads the result, then asks for more.
+        action("showresult", Text=output(answered, "Contents of URL")),
+    ] + ask(texts["more"]) + [
+        action("repeat.count", GroupingIdentifier=loop, WFControlFlowMode=2),
     ]
+    address = next(index for index, item in enumerate(actions)
+                   if item["WFWorkflowActionIdentifier"].endswith(".downloadurl"))
     return {
         "WFWorkflowMinimumClientVersion": 900,
         "WFWorkflowMinimumClientVersionString": "900",
         "WFWorkflowClientVersion": "2302.0.4",
         "WFWorkflowIcon": {"WFWorkflowIconStartColor": 4282601983},
-        "WFWorkflowImportQuestions": [{"ActionIndex": 1, "Category": "Parameter", "DefaultValue": "",
+        "WFWorkflowImportQuestions": [{"ActionIndex": address, "Category": "Parameter", "DefaultValue": "",
                                        "ParameterKey": "WFURL", "Text": texts["question"]}],
         "WFWorkflowTypes": [],
         "WFWorkflowInputContentItemClasses": [],
@@ -93,8 +136,17 @@ def main():
             print("wrote", unsigned)
             continue
         try:
-            subprocess.run(["shortcuts", "sign", "--mode", "anyone", "--input", unsigned, "--output", target],
-                           check=True, timeout=SIGN_TIMEOUT)
+            # A signature right after another one at times fails with "The file doesn't exist", and works a few
+            # seconds later.
+            for attempt in range(SIGN_ATTEMPTS):
+                try:
+                    subprocess.run(["shortcuts", "sign", "--mode", "anyone", "--input", unsigned, "--output", target],
+                                   check=True, timeout=SIGN_TIMEOUT)
+                    break
+                except subprocess.CalledProcessError:
+                    if attempt == SIGN_ATTEMPTS - 1:
+                        raise
+                    time.sleep(SIGN_PAUSE)
         except subprocess.TimeoutExpired:
             sys.exit("shortcuts sign did not answer in %d seconds. It waits on cloudd, the iCloud service of the Mac, "
                      "which can stop answering after weeks without a restart: run killall cloudd (macOS starts it "

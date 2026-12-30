@@ -17,17 +17,24 @@ wrong keys from one address in a minute block that address for the rest of the m
 carry an Origin header, are refused with 403, so a page cannot reach the server through DNS rebinding.
 
 Other pages may be served beside /mcp, by routes: a private one needs the key as /mcp does, and refuses web pages; a
-public one checks its own access, and counts what it refuses as wrong keys.
+page of the device needs the key in its path, /<page>/<key>/..., and refuses web pages but its own, which calls itself
+from the address of the device; a public one checks its own access, and counts what it refuses as wrong keys.
+
+Some of those pages may also be served with TLS, on a port of their own, with a certificate of the device (see
+tls.py): only them there. The handlers know which by headers[":scheme"], http or https, which the server sets, so no
+client can send it.
 
 Free of Kodi imports, so it can be tested with a regular Python 3 interpreter.
 """
 
 import base64
 import collections
+import errno
 import hmac
 import json
 import re
 import socket
+import ssl
 import sys
 import threading
 import time
@@ -50,6 +57,8 @@ ENDPOINT = "/mcp"
 MAX_BODY = 1 << 20
 # Seconds a connection may stay idle between requests.
 IDLE_SECONDS = 60
+# Seconds a client has for the TLS handshake.
+HANDSHAKE_SECONDS = 10
 # Wrong keys from one address in a minute before it is blocked for the rest of the minute.
 MAX_FAILURES = 10
 # Tool calls in a minute, from everyone.
@@ -61,6 +70,10 @@ PARSE_ERROR, INVALID_REQUEST, METHOD_NOT_FOUND, INVALID_PARAMS, INTERNAL_ERROR =
 HEADER_MISMATCH, UNSUPPORTED_VERSION = -32020, -32022
 TOOL_NAME = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 ADDRESS = re.compile(r"\b(?:https?|magnet|smb|nfs|ftp|rtmp|rtsp):\S+", re.IGNORECASE)
+# The Host of a request to the address of the device, as a page of the device is opened at.
+IP_HOST = re.compile(r"^\d{1,3}(\.\d{1,3}){3}(:\d{1,5})?$")
+# The kind of a route that is a page of the device, beside private (True) and public (False).
+DEVICE_PAGE = "page"
 
 
 class ToolError(Exception):
@@ -183,8 +196,9 @@ class Server:
 
     def __init__(self, secret, tools, name, version, title=None, instructions="", log=None, on_call=None, routes=None):
         self.secret = secret
-        # Other pages, by the start of their path: (handler, private). handler(method, rest of the path, headers,
-        # body, client, failed) returns the status, the headers and the body; failed() counts a wrong key.
+        # Other pages, by the start of their path: (handler, private), private True, False or DEVICE_PAGE.
+        # handler(method, rest of the path, headers, body, client, failed) returns the status, the headers and the
+        # body; failed() counts a wrong key.
         self.routes = routes or {}
         # Told of each tool call: its name, how it went (ok, failed, invalid or refused) and the seconds it took.
         self.on_call = on_call or (lambda name, outcome, seconds: None)
@@ -199,18 +213,25 @@ class Server:
         self.calls = collections.deque()
         self.httpd = None
         self.thread = None
+        self.secure_httpd = None
+        self.secure_thread = None
+        # The routes served with TLS too.
+        self.secure_routes = ()
         self.connections = set()
         self.stopped = False
 
     # HTTP
 
-    def respond(self, method, path, headers, body=b"", client=""):
-        """Answer one HTTP request. headers is a mapping of its headers. Returns the status, the headers and the body of
-        the answer."""
+    def respond(self, method, path, headers, body=b"", client="", secure=False):
+        """Answer one HTTP request. headers is a mapping of its headers; secure tells it came with TLS. Returns the
+        status, the headers and the body of the answer."""
         headers = {key.lower(): value for key, value in headers.items()}
+        headers[":scheme"] = "https" if secure else "http"
         if self.stopped:
             return self.plain(503, "stopped")
         route = urlsplit(path).path.rstrip("/") or "/"
+        if secure and not any(route == prefix or route.startswith(prefix + "/") for prefix in self.secure_routes):
+            return self.plain(404, "not found")
         for prefix, (handler, private) in self.routes.items():
             if route == prefix or route.startswith(prefix + "/"):
                 return self.routed(handler, private, method, route[len(prefix):].lstrip("/"), headers, body, client)
@@ -254,10 +275,23 @@ class Server:
         return self.json(status, answer)
 
     def routed(self, handler, private, method, rest, headers, body, client):
-        """A request to another page. A private one needs the key, as /<page>/<key> or a Bearer token."""
+        """A request to another page. A private one needs the key, as /<page>/<key> or a Bearer token; a page of the
+        device needs it as /<page>/<key>/<rest>, and the handler gets the rest."""
         if self.blocked(client):
             return self.plain(429, "too many wrong keys, try again in a minute")
-        if private:
+        if private == DEVICE_PAGE:
+            host, origin = headers.get("host", ""), headers.get("origin")
+            # Only at the address of the device, and from no web page but its own, so no other site reaches it, even
+            # through DNS rebinding.
+            if not IP_HOST.match(host) or (origin and origin.rstrip("/") != headers[":scheme"] + "://" + host):
+                self.log("refused a request from a web page" if origin else "refused a request to another name")
+                return self.plain(403, "Origin not allowed")
+            key, _, rest = rest.partition("/")
+            if not key or not self.matches(unquote(key)):
+                if key:
+                    self.failed(client)
+                return self.plain(404, "not found")
+        elif private:
             if headers.get("origin"):
                 self.log("refused a request from a web page")
                 return self.plain(403, "Origin not allowed")
@@ -508,18 +542,45 @@ class Server:
         self.thread = threading.Thread(target=httpd.serve_forever, kwargs={"poll_interval": 0.5}, daemon=True)
         self.thread.start()
 
+    def start_secure(self, host, ports, context, routes):
+        """Listen with TLS too, on the first of ports that is free, on a thread, for routes only, the starts of their
+        paths. context() gives the TLS context of each connection, so a new certificate serves from the next one.
+        Returns the port, else None when none is free."""
+        for port in ports:
+            try:
+                httpd = SecureHTTPServer((host, port), Handler)
+            except OSError as error:
+                if error.errno == errno.EADDRINUSE:
+                    continue
+                raise
+            httpd.mcp, httpd.context = self, context
+            self.secure_routes = tuple(routes)
+            self.secure_httpd = httpd
+            self.secure_thread = threading.Thread(target=httpd.serve_forever, kwargs={"poll_interval": 0.5},
+                                                  daemon=True)
+            self.secure_thread.start()
+            return port
+        return None
+
     @property
     def port(self):
         return self.httpd.server_address[1] if self.httpd else None
 
+    @property
+    def secure_port(self):
+        return self.secure_httpd.server_address[1] if self.secure_httpd else None
+
     def stop(self):
         """Stop listening, and close the connections that stay open between requests."""
         self.stopped = True
-        httpd, self.httpd = self.httpd, None
-        if httpd is None:
+        servers = [(self.httpd, self.thread), (self.secure_httpd, self.secure_thread)]
+        self.httpd = self.secure_httpd = None
+        if not any(httpd for httpd, _ in servers):
             return
-        httpd.shutdown()
-        httpd.server_close()
+        for httpd, _ in servers:
+            if httpd:
+                httpd.shutdown()
+                httpd.server_close()
         with self.lock:
             connections = list(self.connections)
         for connection in connections:
@@ -527,8 +588,9 @@ class Server:
                 connection.shutdown(socket.SHUT_RDWR)
             except OSError:
                 pass
-        if self.thread:
-            self.thread.join(5)
+        for httpd, thread in servers:
+            if httpd and thread:
+                thread.join(5)
 
 
 class HTTPServer(ThreadingHTTPServer):
@@ -539,8 +601,30 @@ class HTTPServer(ThreadingHTTPServer):
         """A client that drops its connection, or one closed by stop(), is no error. Others are logged in one line,
         without the request, whose path may hold the secret key."""
         error = sys.exc_info()[1]
-        if not isinstance(error, (ConnectionError, socket.timeout, TimeoutError)) and not self.mcp.stopped:
+        if not isinstance(error, (ConnectionError, socket.timeout, TimeoutError, ssl.SSLError)) and \
+                not self.mcp.stopped:
             self.mcp.log("connection failed: %s: %s" % (type(error).__name__, scrubbed(error)))
+
+
+class SecureHTTPServer(HTTPServer):
+    """The server with TLS. The handshake runs on the thread of the connection, not on the one that accepts them, so a
+    slow or silent client holds up no other."""
+    secure = True
+
+    def finish_request(self, request, client_address):
+        request.settimeout(HANDSHAKE_SECONDS)
+        try:
+            connection = self.context().wrap_socket(request, server_side=True)
+        except (OSError, ValueError, AttributeError):
+            # As from a phone that does not trust the certificate yet, which says so and closes the connection.
+            return
+        try:
+            self.RequestHandlerClass(connection, client_address, self)
+        finally:
+            try:
+                connection.close()
+            except OSError:
+                pass
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -578,7 +662,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.close_connection = True
                 return
             body = self.rfile.read(length)
-        status, headers, content = self.server.mcp.respond(method, self.path, self.headers, body, self.client_address[0])
+        status, headers, content = self.server.mcp.respond(method, self.path, self.headers, body,
+                                                           self.client_address[0], getattr(self.server, "secure", False))
         self.send(status, headers, content)
 
     def send(self, status, headers, content):

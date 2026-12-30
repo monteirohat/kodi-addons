@@ -12,6 +12,7 @@ section = lambda name: f"String.IsEqual(Window.Property(section),{name})"
 POWER_BUTTON, KEY_BUTTON, NEW_KEY_BUTTON, PORT_BUTTON, ADDON_TOOLS_BUTTON = 210, 501, 502, 503, 504
 DETAILS, TOOLS, CALLS = 300, 400, 450
 CHAT, ASK_BUTTON, STOP_BUTTON, NEW_CHAT_BUTTON, CHOOSE_BUTTON = 600, 601, 602, 603, 604
+PHONE_BUTTON, CLOSE_PHONE_BUTTON = 605, 606
 AGENTS, UPDATE_BUTTON, SIGN_OUT_BUTTON, CHECK_BUTTON = 700, 701, 702, 703
 TYPE_CODE_BUTTON, CANCEL_SIGN_IN_BUTTON = 711, 712
 SIRI_BUTTON, CLOSE_SIRI_BUTTON = 721, 722
@@ -19,6 +20,8 @@ SECTION_COUNT = 7
 CHAT_ROW, CHAT_ROWS = 52, 13
 signing = "!String.IsEmpty(Window.Property(signin))"
 siri_shown = "!String.IsEmpty(Window.Property(siri))"
+phone_shown = "!String.IsEmpty(Window.Property(phone))"
+phone_hidden = "String.IsEmpty(Window.Property(phone))"
 
 
 def groups():
@@ -127,10 +130,13 @@ def item_list(control_id, condition, bottom_button=None, icons=False, height=Non
 
 
 def chat_section(shown, left=612, width=1240, back=200):
-    """The conversation, a line a row: what was asked, on the right, with where it came from (Siri) on the left; the
-    steps, with an icon of how they went; the answers; and what went wrong. Buttons to ask, stop, start again and
-    choose the assistant, across its width. Left goes back to the control back. The lines are wrapped by gui.py, in as
+    """The conversation, a line a row: what was asked, on the right, with where it came from (Siri or Phone) on the
+    left; the steps, with an icon of how they went; the answers; and what went wrong. Buttons to ask, stop, start
+    again, choose the assistant and open the conversation on a phone, across its width; while the QR code of the phone
+    shows, it shows instead, with Close. Left goes back to the control back. The lines are wrapped by gui.py, in as
     many letters as the width holds."""
+    listed = skin.both(shown, phone_hidden)
+    showing = skin.both(shown, phone_shown)
     focus = has(CHAT)
     kind = lambda name: f"String.IsEqual(ListItem.Property(kind),{name})"
     inner = width - 64
@@ -164,30 +170,39 @@ def chat_section(shown, left=612, width=1240, back=200):
   </itemlayout>
   <focusedlayout height="{CHAT_ROW}">
 {join(panel(0, 1, width, CHAT_ROW - 2, FOCUS, focus), *texts(lighted, focus), *texts(plain, "!" + focus), spaces=4)}
-  </focusedlayout>{skin.visible(shown)}
+  </focusedlayout>{skin.visible(listed)}
 </control>"""
     gap = 16
-    size = (width - 3 * gap) // 4
-    lefts = [left + (size + gap) * index for index in range(4)]
-    ids = [ASK_BUTTON, STOP_BUTTON, NEW_CHAT_BUTTON, CHOOSE_BUTTON]
-    buttons = [button(control, lefts[index], size, 956,
-                      (CHAT, "noop", back if index == 0 else ids[index - 1], ids[index + 1] if index < 3 else "noop"),
-                      shown) for index, control in enumerate(ids)]
+    ids = [ASK_BUTTON, STOP_BUTTON, NEW_CHAT_BUTTON, CHOOSE_BUTTON, PHONE_BUTTON]
+    # Across the screen the buttons are alike; in the window, as wide as their words need, as "Nova conversa" and
+    # "Escolher assistente".
+    weights = (1, 1, 1, 1, 1) if width > 1500 else (6, 5, 7, 9, 6)
+    room = width - gap * (len(ids) - 1)
+    sizes = [room * weight // sum(weights) for weight in weights]
+    sizes[-1] += room - sum(sizes)
+    lefts = [left + sum(sizes[:index]) + gap * index for index in range(len(ids))]
+    last = len(ids) - 1
+    buttons = [button(control, lefts[index], sizes[index], 956,
+                      (CHAT, "noop", back if index == 0 else ids[index - 1], ids[index + 1] if index < last else "noop"),
+                      listed) for index, control in enumerate(ids)]
     return [chat,
             label(left, 380, width, 300, "$INFO[Window.Property(chat_empty)]", "font13", TEXT2,
-                  skin.both(shown, "!String.IsEmpty(Window.Property(chat_empty))"), align="center", wrap=True),
-            *buttons]
+                  skin.both(listed, "!String.IsEmpty(Window.Property(chat_empty))"), align="center", wrap=True),
+            *buttons,
+            *qr_panel(showing, "phone", left, width),
+            button(CLOSE_PHONE_BUTTON, left, 392, 956, ("noop", "noop", back, "noop"), showing)]
 
 
-def qr_panel(condition, prefix):
+def qr_panel(condition, prefix, left=612, width=1240):
     """A QR code on white, on the left, with a title, what to do and a large code on the right, and a line under them
     with how it goes."""
-    return [panel(612, 236, 440, 440, "FFFFFFFF", condition),
-            image(622, 246, 420, 420, f"$INFO[Window.Property({prefix}_qr)]", None, condition, keep=True),
-            label(1090, 236, 762, 50, f"$INFO[Window.Property({prefix}_title)]", "font13", ACCENT, condition),
-            textbox(1090, 296, 762, 300, f"$INFO[Window.Property({prefix}_steps)]", "font12", TEXT, condition),
-            label(1090, 606, 762, 70, f"$INFO[Window.Property({prefix}_code)]", "font32_title", TEXT, condition),
-            textbox(612, 700, 1240, 230, f"$INFO[Window.Property({prefix}_status)]", "font12", TEXT2, condition)]
+    right = left + 478
+    return [panel(left, 236, 440, 440, "FFFFFFFF", condition),
+            image(left + 10, 246, 420, 420, f"$INFO[Window.Property({prefix}_qr)]", None, condition, keep=True),
+            label(right, 236, width - 478, 50, f"$INFO[Window.Property({prefix}_title)]", "font13", ACCENT, condition),
+            textbox(right, 296, width - 478, 300, f"$INFO[Window.Property({prefix}_steps)]", "font12", TEXT, condition),
+            label(right, 606, width - 478, 70, f"$INFO[Window.Property({prefix}_code)]", "font32_title", TEXT, condition),
+            textbox(left, 700, width, 230, f"$INFO[Window.Property({prefix}_status)]", "font12", TEXT2, condition)]
 
 
 def assistants_section():
