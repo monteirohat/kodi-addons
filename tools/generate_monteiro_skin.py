@@ -48,6 +48,7 @@ STRINGS = {
     31049: ("Check for updates", "Verificar atualizações"),
     31050: ("Speed", "Velocidade"),
     31051: ("AI", "IA"),
+    31052: ("Assistant", "Assistente"),
     31060: ("Weather", "Clima"),
 }
 
@@ -349,6 +350,11 @@ SHORTCUTS = [
     (31050, "speed.png", "RunAddon(script.easy.speed)", "System.HasAddon(script.easy.speed)"),
     (31003, "puzzle.png", "ActivateWindow(addonbrowser,addons://user/all,return)", None),
 ]
+# Assistant, after Add-ons, opens the conversation with the assistant of Easy AI alone. It shows only with Easy AI, which
+# AI in the settings offers to install: the row is drawn with it and without it, each as wide as the tiles, and the one
+# that fits shows.
+EASY_AI = "System.HasAddon(script.easy.ai)"
+ASSISTANT = (31052, "assistant.png", "RunScript(script.easy.ai,chat)", None)
 # The services of Easy Connect and Easy Bluetooth name an image of the media of the skin; a texture needs its full path.
 # Wi-Fi opens Easy Connect, or offers to install it on LibreELEC, whose network manager it uses. Elsewhere it opens the
 # system information. Its icon shows the signal, which the service of Easy Connect keeps in a property of the home
@@ -384,9 +390,10 @@ def home_items(entries):
     return "\n".join(items)
 
 
-def home_row(control_id, left, top, item_width, height, gap, count, parts, nav):
+def home_row(control_id, left, top, item_width, height, gap, count, parts, nav, visible=None):
     """A row of items that stay in place while the focus moves between them."""
     focus = "Control.HasFocus(%d)" % control_id
+    shown = "\n  <visible>%s</visible>" % visible if visible else ""
     # The selected item looks focused only while its row has the focus.
     focused = "\n".join(parts(True, focus) + parts(False, "!" + focus))
     return '''<control type="list" id="%d">
@@ -408,10 +415,10 @@ def home_row(control_id, left, top, item_width, height, gap, count, parts, nav):
   </focusedlayout>
   <content>
 %s
-  </content>
+  </content>%s
 </control>''' % (control_id, left, top, count * (item_width + gap), height, nav[0], nav[1], item_width + gap, height,
                   indent("\n".join(parts(False)), 4), item_width + gap, height, indent(focused, 4),
-                  indent(home_items(nav[2]), 4))
+                  indent(home_items(nav[2]), 4), shown)
 
 
 def home():
@@ -419,20 +426,24 @@ def home():
     count = len(HOME_ITEMS)
     width = count * tile + (count - 1) * gap
     left = (1920 - width) // 2
-    # The rectangles below share the width of the tiles, so both rows line up at the edges.
-    pill = (width - (len(SHORTCUTS) - 1) * gap) // len(SHORTCUTS)
     # Both rows sit halfway between the header and the date.
     top = 116 + (854 - tile - row_gap - pill_height) // 2
     def tile_parts(focused, condition=None):
         return [panel(0, 0, tile, tile, FOCUS if focused else SURFACE, condition),
                 image(90, 64, 120, 120, "$INFO[ListItem.Icon]", ON_FOCUS if focused else TEXT2, condition),
                 label(0, 200, tile, 60, "$INFO[ListItem.Label]", "font_menu", ON_FOCUS if focused else TEXT, align="center", visible=condition)]
-    def pill_parts(focused, condition=None):
-        return [panel(0, 0, pill, pill_height, FOCUS if focused else SURFACE, condition),
-                image(36, 28, 44, 44, "$INFO[ListItem.Icon]", ON_FOCUS if focused else TEXT2, condition),
-                label(104, 0, pill - 130, pill_height, "$INFO[ListItem.Label]", "font14", ON_FOCUS if focused else TEXT, visible=condition)]
+    def pills(control_id, items, visible, down):
+        # The rectangles share the width of the tiles, so both rows line up at the edges. With Easy AI, five of them are
+        # as wide as the tiles above.
+        pill = (width - (len(items) - 1) * gap) // len(items)
+        def pill_parts(focused, condition=None):
+            return [panel(0, 0, pill, pill_height, FOCUS if focused else SURFACE, condition),
+                    image(36, 28, 44, 44, "$INFO[ListItem.Icon]", ON_FOCUS if focused else TEXT2, condition),
+                    label(104, 0, pill - 120, pill_height, "$INFO[ListItem.Label]", "font14", ON_FOCUS if focused else TEXT, visible=condition)]
+        return home_row(control_id, left, top + tile + row_gap, pill, pill_height, gap, len(items), pill_parts, (9000, down, items), visible)
     tiles = home_row(9000, left, top, tile, tile, gap, count, tile_parts, (9100, 9200, HOME_ITEMS))
-    pills = home_row(9200, left, top + tile + row_gap, pill, pill_height, gap, len(SHORTCUTS), pill_parts, (9000, "noop", SHORTCUTS))
+    # Down from the tiles goes to 9200, or, while it is hidden, on to 9201, as Kodi passes over hidden controls.
+    rows = [pills(9200, SHORTCUTS + [ASSISTANT], EASY_AI, 9201), pills(9201, SHORTCUTS, "!" + EASY_AI, "noop")]
     # Bluetooth, Wi-Fi, settings and power at the top right, and the clock at the top left. Up from the tiles goes to power.
     top_buttons = (round_button(9103, 1520, 44, BLUETOOTH_ICON, BLUETOOTH_ACTION, fallback="bluetooth.png", nav={"down": 9000, "left": "noop", "right": 9102},
                                 visible="%s | %s" % (BLUETOOTH, LIBREELEC))
@@ -446,7 +457,7 @@ def home():
         image(0, 0, 1920, 1080, "shade.png", "E60E0F11"),
         label(64, 44, 520, 72, "$INFO[System.Time]", "font45", TEXT2),
         tiles,
-        pills,
+        *rows,
         label(left, 990, width, 40, "$INFO[System.Date]", "font12", TEXT3, align="center"),
         *top_buttons,
     ], default=9000, extra="<menucontrol>9000</menucontrol>\n<backgroundcolor>%s</backgroundcolor>" % BG)
@@ -552,12 +563,27 @@ def extended_progress():
     ], extra="<depth>DepthOSDPopout</depth>")
 
 
+# While Easy AI waits for the reply to an answer of its assistant, the answer and the name of the assistant are in these
+# properties of the home screen. The keyboard then reaches the top of the screen and shows them whole over the keys.
+# Other keyboards look as before.
+EASY_AI_REPLY = "Window(Home).Property(EasyAI.Reply)"
+EASY_AI_REPLY_NAME = "Window(Home).Property(EasyAI.ReplyName)"
+REPLY_SHIFT = 200
+
+
 def keyboard():
     key, step = 100, 108
     rows = [range(100, 113), range(120, 133), range(140, 153), range(160, 173)]
     left, top = 140, 330
-    controls = [dim(), *dialog_frame(100, 90, 1720, 900), label(140, 114, 1640, 60, "", "font32_title", control_id=311),
-                control("edit", 312, left=140, top=200, width=1640, height=90, font="font14", textcolor=TEXT, focusedcolor=ON_FOCUS,
+    typing, replying = "String.IsEmpty(%s)" % EASY_AI_REPLY, "!String.IsEmpty(%s)" % EASY_AI_REPLY
+    frame = [panel(100, 90, 1720, 900, SURFACE, typing), label(140, 114, 1640, 60, "", "font32_title", control_id=311, visible=typing),
+             # The reply to Easy AI: the name of the assistant over its answer, which scrolls when it is longer than its box.
+             # Easy AI also gives the answer as the heading, for other skins, which is hidden here.
+             panel(100, 20, 1720, 1040, SURFACE, replying),
+             label(140, 40, 1640, 60, "$INFO[%s]" % EASY_AI_REPLY_NAME, "font32_title", visible=replying),
+             control("textbox", left=140, top=112, width=1640, height=264, font="font13", textcolor=TEXT,
+                     autoscroll=('time="3000" delay="4000" repeat="5000"', "true"), label="$INFO[%s]" % EASY_AI_REPLY, visible=replying)]
+    controls = [control("edit", 312, left=140, top=200, width=1640, height=90, font="font14", textcolor=TEXT, focusedcolor=ON_FOCUS,
                         textoffsetx=30, aligny="center", ondown=100, onup=300,
                         texturefocus=('border="16" colordiffuse="%s"' % FOCUS, "panel.png"),
                         texturenofocus=('border="16" colordiffuse="%s"' % RAISED, "panel.png"))]
@@ -587,7 +613,11 @@ def keyboard():
                                       button(309, 0, 0, 220, 88, "", "font12", nav={"left": 172}, offset=10),
                                       button(307, 0, 0, 220, 88, "IP", nav={"left": 172})]).replace(
         '<control type="grouplist" id="300">', '<control type="grouplist" id="95200">'))
-    controls += [label(140, 920, 1400, 40, "", "font12", TEXT2, control_id=313), label(140, 950, 1400, 30, "", "font12", TEXT3, control_id=314)]
+    # The field and the keys move down under the answer of a reply to Easy AI.
+    slide = '<animation effect="slide" start="0,0" end="0,%d" time="0" condition="%s">Conditional</animation>' % (REPLY_SHIFT, replying)
+    controls = [dim(), *frame, group(0, 0, 1920, 1080, controls, animation=slide),
+                label(140, 920, 1400, 40, "", "font12", TEXT2, control_id=313, visible=typing),
+                label(140, 950, 1400, 30, "", "font12", TEXT3, control_id=314, visible=typing)]
     return window("On screen keyboard. Kodi sets the key labels for the layout and case.", controls, default=300,
                   extra=pop() + "\n<depth>DepthOSD</depth>")
 
@@ -1680,6 +1710,14 @@ def media():
     for cx, cy, radius in ((52, 72, 50), (102, 24, 20), (104, 100, 12)):
         star(draw, p(cx), p(cy), p(radius))
     save(alpha, 128, 128, "settings-ai.png")
+    # Assistant on the home screen: a speech bubble with the sparkle of Easy AI cut out of it.
+    alpha, draw = canvas(128, 128)
+    draw.rounded_rectangle((p(8), p(12), p(120), p(96)), radius=p(24), fill=255)
+    draw.polygon([(p(26), p(84)), (p(20), p(120)), (p(62), p(90))], fill=255)
+    sparkle = Image.new("L", alpha.size, 0)
+    star(ImageDraw.Draw(sparkle), p(64), p(54), p(30))
+    alpha.paste(0, (0, 0) + alpha.size, sparkle)
+    save(alpha, 128, 128, "assistant.png")
     # Stop: a rounded square.
     alpha, draw = canvas(128, 128)
     draw.rounded_rectangle((p(30), p(30), p(98), p(98)), radius=p(12), fill=255)

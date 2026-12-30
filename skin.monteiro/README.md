@@ -33,6 +33,9 @@ The smaller row under the tiles:
 | **Files** | Easy Files. Without it, Kodi offers to install it. |
 | **Speed** | Easy Speed. Without it, Kodi offers to install it. |
 | **Add-ons** | The installed add-ons, with a toolbar for search, updates, recently updated add-ons, repositories, installing from a ZIP file, checking for updates and the add-on settings. **Repositories** opens [Monteiro Add-ons](../script.monteiro.addons/README.md), which lists the add-ons of each repository with their categories. The skin installs it with itself. |
+| **Assistant** | The conversation with the assistant of [Easy AI](../script.easy.ai/README.md#the-assistant-on-the-tv) alone, without the other sections of Easy AI. It shows only while Easy AI is installed: without it, the row has the four items above. |
+
+With Easy AI, the five items of the row are as wide as the tiles above them.
 
 The round buttons at the top right open:
 
@@ -44,6 +47,8 @@ The round buttons at the top right open:
 | **Power** | The power menu. |
 
 **AI**, the last of the settings sections, opens [Easy AI](../script.easy.ai/README.md), which lets an AI assistant, as Claude or ChatGPT, control the device when you ask it to: what plays, the volume, Easy Movie downloads, Easy Channel channels and more. Without it, Kodi offers to install it.
+
+When Easy AI opens the keyboard again after an answer of its assistant, for your reply, the keyboard reaches the top of the screen and shows the name of the assistant and its whole answer above the keys, scrolling when it is long. Other keyboards look as before.
 
 Videos played outside the Easy add-ons show round controls to go back or forward 10 seconds, play and pause, and stop, and a time bar while paused.
 

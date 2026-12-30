@@ -176,14 +176,14 @@
       <orientation>horizontal</orientation>
       <scrolltime>0</scrolltime>
       <onup>9000</onup>
-      <ondown>noop</ondown>
+      <ondown>9201</ondown>
       <onleft>noop</onleft>
       <onright>noop</onright>
-      <itemlayout width="415" height="100">
+      <itemlayout width="332" height="100">
         <control type="image">
           <left>0</left>
           <top>0</top>
-          <width>383</width>
+          <width>300</width>
           <height>100</height>
           <texture border="16" colordiffuse="FF17181B">panel.png</texture>
         </control>
@@ -197,7 +197,7 @@
         <control type="label">
           <left>104</left>
           <top>0</top>
-          <width>253</width>
+          <width>180</width>
           <height>100</height>
           <aligny>center</aligny>
           <font>font14</font>
@@ -206,11 +206,11 @@
           <label>$INFO[ListItem.Label]</label>
         </control>
       </itemlayout>
-      <focusedlayout width="415" height="100">
+      <focusedlayout width="332" height="100">
         <control type="image">
           <left>0</left>
           <top>0</top>
-          <width>383</width>
+          <width>300</width>
           <height>100</height>
           <texture border="16" colordiffuse="FF4682B4">panel.png</texture>
           <visible>Control.HasFocus(9200)</visible>
@@ -226,7 +226,7 @@
         <control type="label">
           <left>104</left>
           <top>0</top>
-          <width>253</width>
+          <width>180</width>
           <height>100</height>
           <aligny>center</aligny>
           <font>font14</font>
@@ -238,7 +238,7 @@
         <control type="image">
           <left>0</left>
           <top>0</top>
-          <width>383</width>
+          <width>300</width>
           <height>100</height>
           <texture border="16" colordiffuse="FF17181B">panel.png</texture>
           <visible>!Control.HasFocus(9200)</visible>
@@ -254,7 +254,7 @@
         <control type="label">
           <left>104</left>
           <top>0</top>
-          <width>253</width>
+          <width>180</width>
           <height>100</height>
           <aligny>center</aligny>
           <font>font14</font>
@@ -288,7 +288,136 @@
           <icon>puzzle.png</icon>
           <onclick>ActivateWindow(addonbrowser,addons://user/all,return)</onclick>
         </item>
+        <item>
+          <label>$LOCALIZE[31052]</label>
+          <icon>assistant.png</icon>
+          <onclick>RunScript(script.easy.ai,chat)</onclick>
+        </item>
       </content>
+      <visible>System.HasAddon(script.easy.ai)</visible>
+    </control>
+    <control type="list" id="9201">
+      <left>146</left>
+      <top>663</top>
+      <width>1660</width>
+      <height>100</height>
+      <orientation>horizontal</orientation>
+      <scrolltime>0</scrolltime>
+      <onup>9000</onup>
+      <ondown>noop</ondown>
+      <onleft>noop</onleft>
+      <onright>noop</onright>
+      <itemlayout width="415" height="100">
+        <control type="image">
+          <left>0</left>
+          <top>0</top>
+          <width>383</width>
+          <height>100</height>
+          <texture border="16" colordiffuse="FF17181B">panel.png</texture>
+        </control>
+        <control type="image">
+          <left>36</left>
+          <top>28</top>
+          <width>44</width>
+          <height>44</height>
+          <texture colordiffuse="FF9C9EA6">$INFO[ListItem.Icon]</texture>
+        </control>
+        <control type="label">
+          <left>104</left>
+          <top>0</top>
+          <width>263</width>
+          <height>100</height>
+          <aligny>center</aligny>
+          <font>font14</font>
+          <textcolor>FFF4F4F5</textcolor>
+          <selectedcolor>FFF4F4F5</selectedcolor>
+          <label>$INFO[ListItem.Label]</label>
+        </control>
+      </itemlayout>
+      <focusedlayout width="415" height="100">
+        <control type="image">
+          <left>0</left>
+          <top>0</top>
+          <width>383</width>
+          <height>100</height>
+          <texture border="16" colordiffuse="FF4682B4">panel.png</texture>
+          <visible>Control.HasFocus(9201)</visible>
+        </control>
+        <control type="image">
+          <left>36</left>
+          <top>28</top>
+          <width>44</width>
+          <height>44</height>
+          <texture colordiffuse="FFFFFFFF">$INFO[ListItem.Icon]</texture>
+          <visible>Control.HasFocus(9201)</visible>
+        </control>
+        <control type="label">
+          <left>104</left>
+          <top>0</top>
+          <width>263</width>
+          <height>100</height>
+          <aligny>center</aligny>
+          <font>font14</font>
+          <textcolor>FFFFFFFF</textcolor>
+          <selectedcolor>FFFFFFFF</selectedcolor>
+          <label>$INFO[ListItem.Label]</label>
+          <visible>Control.HasFocus(9201)</visible>
+        </control>
+        <control type="image">
+          <left>0</left>
+          <top>0</top>
+          <width>383</width>
+          <height>100</height>
+          <texture border="16" colordiffuse="FF17181B">panel.png</texture>
+          <visible>!Control.HasFocus(9201)</visible>
+        </control>
+        <control type="image">
+          <left>36</left>
+          <top>28</top>
+          <width>44</width>
+          <height>44</height>
+          <texture colordiffuse="FF9C9EA6">$INFO[ListItem.Icon]</texture>
+          <visible>!Control.HasFocus(9201)</visible>
+        </control>
+        <control type="label">
+          <left>104</left>
+          <top>0</top>
+          <width>263</width>
+          <height>100</height>
+          <aligny>center</aligny>
+          <font>font14</font>
+          <textcolor>FFF4F4F5</textcolor>
+          <selectedcolor>FFF4F4F5</selectedcolor>
+          <label>$INFO[ListItem.Label]</label>
+          <visible>!Control.HasFocus(9201)</visible>
+        </control>
+      </focusedlayout>
+      <content>
+        <item>
+          <label>$LOCALIZE[31020]</label>
+          <icon>picture.png</icon>
+          <onclick condition="System.HasAddon(script.easy.picture)">RunAddon(script.easy.picture)</onclick>
+          <onclick condition="!System.HasAddon(script.easy.picture)">InstallAddon(script.easy.picture)</onclick>
+        </item>
+        <item>
+          <label>$LOCALIZE[31031]</label>
+          <icon>settings-files.png</icon>
+          <onclick condition="System.HasAddon(script.easy.files)">RunAddon(script.easy.files)</onclick>
+          <onclick condition="!System.HasAddon(script.easy.files)">InstallAddon(script.easy.files)</onclick>
+        </item>
+        <item>
+          <label>$LOCALIZE[31050]</label>
+          <icon>speed.png</icon>
+          <onclick condition="System.HasAddon(script.easy.speed)">RunAddon(script.easy.speed)</onclick>
+          <onclick condition="!System.HasAddon(script.easy.speed)">InstallAddon(script.easy.speed)</onclick>
+        </item>
+        <item>
+          <label>$LOCALIZE[31003]</label>
+          <icon>puzzle.png</icon>
+          <onclick>ActivateWindow(addonbrowser,addons://user/all,return)</onclick>
+        </item>
+      </content>
+      <visible>!System.HasAddon(script.easy.ai)</visible>
     </control>
     <control type="label">
       <left>146</left>

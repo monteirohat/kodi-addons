@@ -87,6 +87,10 @@ msgctxt "#31051"
 msgid "AI"
 msgstr ""
 
+msgctxt "#31052"
+msgid "Assistant"
+msgstr ""
+
 msgctxt "#31060"
 msgid "Weather"
 msgstr ""

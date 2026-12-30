@@ -352,6 +352,7 @@ Um skin para o Kodi no visual dos add-ons, sob a licença MIT. A tela inicial ab
 - **Vídeos** abre as fontes do Kodi, e **Add-ons** abre os add-ons instalados, com uma barra para busca, repositórios e atualizações. **Repositórios** lista os add-ons de cada repositório com as categorias, pelo [Monteiro Add-ons](script.monteiro.addons/README.md), que o skin instala junto.
 - Os botões no canto superior direito abrem o Easy Bluetooth, o Easy Connect, cujo ícone mostra o sinal do Wi-Fi, as configurações do Kodi e o menu de energia.
 - **IA**, a última das seções das configurações, abre o [Easy AI](script.easy.ai/README.md), que deixa um assistente de IA, como o Claude ou o ChatGPT, controlar a TV, o Easy Movie e o Easy Channel quando você pedir. Sem ele, o item oferece a instalação.
+- **Assistente**, depois de **Add-ons**, abre só a conversa com o assistente do Easy AI. Ele só aparece com o Easy AI instalado.
 
 Leia o [guia do skin](skin.monteiro/README.md), em inglês, para conhecer cada tela.
 
