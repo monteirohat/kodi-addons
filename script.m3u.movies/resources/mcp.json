@@ -1,0 +1,135 @@
+{
+ "version": 1,
+ "tools": [
+  {
+   "name": "movies_downloads",
+   "title": "Downloads",
+   "description": "List the downloads of Easy Movie, as its Downloads window shows them: each with its id, name, state (downloading, paused, finished, metadata, checking), progress in percent and a status line. Also tells the download folder and its free space.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "state": {"type": "string", "enum": ["downloading", "paused", "finished", "metadata", "checking"], "description": "Only the downloads in this state."}
+    },
+    "additionalProperties": false
+   },
+   "annotations": {"readOnlyHint": true, "idempotentHint": true},
+   "timeout": 30
+  },
+  {
+   "name": "movies_search",
+   "title": "Search movies and series",
+   "description": "Search the movies and series of Easy Movie: its library (lists and video folders on the device) and the catalog of Cinemeta. Library results have an id for movies_play and movies_details; catalog results have an IMDb id for movies_details, movies_sources and movies_play.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "query": {"type": "string", "minLength": 1, "maxLength": 200, "description": "Title, or part of it. Portuguese and English titles both work."},
+     "kind": {"type": "string", "enum": ["any", "movie", "series"], "default": "any"},
+     "catalog": {"type": "boolean", "default": true, "description": "Also search the Cinemeta catalog on the internet."},
+     "limit": {"type": "integer", "minimum": 1, "maximum": 50, "default": 10}
+    },
+    "required": ["query"],
+    "additionalProperties": false
+   },
+   "annotations": {"readOnlyHint": true, "openWorldHint": true},
+   "timeout": 40
+  },
+  {
+   "name": "movies_details",
+   "title": "Details of a title",
+   "description": "Details of a movie or series: from the library by its id, with the episodes of a series, how far each was watched and the episode to continue with; or from the catalog by its IMDb id, with its seasons and episodes and which are on the device.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "id": {"type": "string", "minLength": 1, "maxLength": 64, "description": "Library id, or IMDb id as tt0133093."},
+     "kind": {"type": "string", "enum": ["movie", "series"], "description": "For an IMDb id, whether it is a movie or a series, when known."},
+     "season": {"type": "integer", "minimum": 0, "maximum": 999, "description": "Only the episodes of this season."}
+    },
+    "required": ["id"],
+    "additionalProperties": false
+   },
+   "annotations": {"readOnlyHint": true, "openWorldHint": true},
+   "timeout": 40
+  },
+  {
+   "name": "movies_sources",
+   "title": "Sources of a title",
+   "description": "Ask the addons installed in Easy Movie for the sources of a movie, or of one episode of a series, by its IMDb id. Each source has an id for movies_download or movies_play, the name of its addon, its type (torrent or direct link), and its quality, size, seeds and languages when the addon tells them. Torrents can only be downloaded; direct links can be played, and most can be downloaded.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "id": {"type": "string", "pattern": "^tt[0-9]+$", "description": "IMDb id of the movie or series, as movies_search gives it."},
+     "kind": {"type": "string", "enum": ["movie", "series"], "default": "movie"},
+     "season": {"type": "integer", "minimum": 0, "maximum": 999},
+     "episode": {"type": "integer", "minimum": 0, "maximum": 9999},
+     "limit": {"type": "integer", "minimum": 1, "maximum": 50, "default": 15}
+    },
+    "required": ["id"],
+    "additionalProperties": false
+   },
+   "annotations": {"readOnlyHint": true, "openWorldHint": true},
+   "timeout": 60
+  },
+  {
+   "name": "movies_download",
+   "title": "Download",
+   "description": "Download a source listed by movies_sources, or a magnet link, into the download folder of Easy Movie, as its Downloads window does. The download goes on in the background and shows in movies_downloads with the id returned.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "source_id": {"type": "string", "pattern": "^src-[0-9a-f]{10}$"},
+     "magnet": {"type": "string", "maxLength": 4096, "description": "A magnet link the user gave, instead of a source_id."}
+    },
+    "additionalProperties": false
+   },
+   "annotations": {"openWorldHint": true},
+   "timeout": 60
+  },
+  {
+   "name": "movies_pause_download",
+   "title": "Pause or resume a download",
+   "description": "Pause a download of Easy Movie, or resume it with pause false. The id comes from movies_downloads.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "id": {"type": "string", "minLength": 1, "maxLength": 100},
+     "pause": {"type": "boolean", "default": true}
+    },
+    "required": ["id"],
+    "additionalProperties": false
+   },
+   "annotations": {"idempotentHint": true},
+   "timeout": 30
+  },
+  {
+   "name": "movies_remove_download",
+   "title": "Take a download off the list",
+   "description": "Take a download off the list of Easy Movie, keeping its files. A download that has not finished stops: then ask the user first and call with force true. Files are never deleted.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "id": {"type": "string", "minLength": 1, "maxLength": 100},
+     "force": {"type": "boolean", "default": false, "description": "Also take it off when it has not finished, which stops it."}
+    },
+    "required": ["id"],
+    "additionalProperties": false
+   },
+   "annotations": {"destructiveHint": true},
+   "timeout": 30
+  },
+  {
+   "name": "movies_play",
+   "title": "Play",
+   "description": "Play on the TV, as Easy Movie does: a movie or episode of the library by its id (where it stopped, unless from_start), a series of the library (the episode to continue with), a title of the catalog that is in the library by its IMDb id, or a direct link listed by movies_sources. It replaces what is playing.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "id": {"type": "string", "minLength": 1, "maxLength": 64, "description": "Library id, IMDb id or source id."},
+     "from_start": {"type": "boolean", "default": false}
+    },
+    "required": ["id"],
+    "additionalProperties": false
+   },
+   "timeout": 40
+  }
+ ]
+}

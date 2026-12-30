@@ -42,7 +42,7 @@ Register the **Monteiro** repository in Kodi once, from its web address, and eve
 1. In Kodi, open **Settings > System > Add-ons** and turn on **Unknown sources**.
 2. Open **Settings > File manager > Add source**, select **&lt;None&gt;**, enter `https://monteirohat.github.io/kodi-addons/`, name the source **Monteiro**, and select **OK**.
 3. Open **Settings > Add-ons > Install from zip file > Monteiro** and select **repository.monteiromedia-1.0.5.zip**. Wait for the **Monteiro** repository installation notification.
-4. Open **Install from repository > Monteiro** and install the add-ons you want. Easy Channel and Easy Movie are under **Video add-ons**, HDMI Switcher, Easy Files, Easy Speed, Easy Connect and Easy Bluetooth are under **Program add-ons**, Easy Picture is under **Picture add-ons**, and Easy Music is under **Music add-ons**.
+4. Open **Install from repository > Monteiro** and install the add-ons you want. Easy Channel and Easy Movie are under **Video add-ons**, HDMI Switcher, Easy Files, Easy Speed, Easy Connect, Easy Bluetooth, Easy AI and Easy Weather are under **Program add-ons**, Easy Picture is under **Picture add-ons**, and Easy Music is under **Music add-ons**.
 
 Updates arrive through the repository. If one is not visible yet, open the context menu of **Monteiro** and select **Check for updates**. Without internet access on the Kodi device, download the ZIP from the [latest release](https://github.com/monteirohat/kodi-addons/releases/latest), copy it to a USB drive and use **Install from zip file**.
 
@@ -132,6 +132,22 @@ Updates arrive through the repository. If one is not visible yet, open the conte
       Pair and connect headphones, speakers, keyboards and game controllers, with their battery.
       <br><br>
       <a href="#easy-bluetooth">Overview</a> · <a href="script.easy.bluetooth/README.md">Guide</a>
+    </td>
+    <td align="center" width="33%">
+      <a href="script.easy.ai/README.md"><img src="script.easy.ai/resources/icon.png" alt="Easy AI" width="120"></a>
+      <h3>Easy AI</h3>
+      Let an AI assistant, as Claude or ChatGPT, control the TV, Easy Movie and Easy Channel when you ask it to.
+      <br><br>
+      <a href="#easy-ai">Overview</a> · <a href="script.easy.ai/README.md">Guide</a>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="33%">
+      <a href="script.easy.weather/README.md"><img src="script.easy.weather/resources/icon.png" alt="Easy Weather" width="120"></a>
+      <h3>Easy Weather</h3>
+      The weather now, the next 24 hours and the week, from Open-Meteo, also on the home screen of the skin.
+      <br><br>
+      <a href="#easy-weather">Overview</a> · <a href="script.easy.weather/README.md">Guide</a>
     </td>
   </tr>
 </table>
@@ -237,6 +253,7 @@ Read the [Easy Picture guide](script.easy.picture/README.md) for every feature.
 - One playlist for each folder of music, with All songs and your liked songs first.
 - The player bar has the cover, title and artist, play and pause, previous and next, shuffle, repeat, a heart and the progress of the song.
 - Hold **OK** on a song to play it next, add it to the queue, like it or see its details. The music goes on when Easy Music closes.
+- Music sent by **AirPlay** from an iPhone, iPad or Mac, from Spotify, Apple Music or any other app, opens its own screen with the cover, title and artist, and buttons that also control the phone.
 
 ![Easy Music](script.easy.music/resources/screenshots/screenshot-01.jpg)
 
@@ -290,6 +307,38 @@ Read the [Easy Connect guide](script.easy.connect/README.md) for every feature.
 
 Read the [Easy Bluetooth guide](script.easy.bluetooth/README.md) for every feature.
 
+### Easy AI
+
+<img src="script.easy.ai/resources/icon.png" alt="Easy AI" width="72" align="left">
+
+**Ask an AI assistant to run the TV.** Claude or ChatGPT control Kodi, Easy Movie and Easy Channel when you ask, through the Model Context Protocol.
+
+<br clear="left">
+
+- Turned on in its window, it lets an assistant on your network see what plays, pause, seek, change the volume, the subtitles and the audio, search the library, open add-ons and press the keys of the remote.
+- With Easy Movie, the assistant searches the catalog, lists the sources of a title, adds, pauses and removes downloads and plays movies and episodes. With Easy Channel, it lists and plays channels.
+- The window shows whether it runs, the private address with its secret key, the tools by add-on, the last calls and how to connect Claude and ChatGPT. The Monteiro skin opens it from **AI**, the last of the settings sections.
+
+![Easy AI](script.easy.ai/resources/screenshots/screenshot-01.jpg)
+
+Read the [Easy AI guide](script.easy.ai/README.md) for every feature.
+
+### Easy Weather
+
+<img src="script.easy.weather/resources/icon.png" alt="Easy Weather" width="72" align="left">
+
+**The weather of today and the next days, from the couch.** The weather now stays on the left, from Open-Meteo, which is free and needs no account.
+
+<br clear="left">
+
+- **Today** has the next 24 hours with the chance of rain, and the humidity, wind, rain, UV index, sunrise and sunset of the day. **Next days** has the forecast of the week.
+- It follows the location of the weather of Kodi, or a city you search for, in the units of the regional settings of Kodi.
+- When the internet fails, the last forecast stays on the screen and Easy Weather tries again by itself. **Weather** on the home screen of the Monteiro skin shows the temperature and the sky of now.
+
+![Easy Weather](script.easy.weather/resources/screenshots/screenshot-01.jpg)
+
+Read the [Easy Weather guide](script.easy.weather/README.md) for every feature.
+
 > [!NOTE]
 > Easy Channel and Easy Movie do not provide any content. They play the M3U lists you add, and you are responsible for using only lists you are allowed to watch. The suggested GitHub repositories collect free, public channels and public domain movies, and are maintained by third parties.
 
@@ -299,9 +348,10 @@ A Kodi skin in the design of the add-ons, under the MIT license. Its home screen
 
 ![Monteiro skin home screen](.github/assets/monteiro-skin.jpg)
 
-- **TV**, **Movies** and **Series** open Easy Channel and Easy Movie, **Music** opens Easy Music, **Pictures** opens Easy Picture, **Files** opens Easy Files, and **Speed** opens Easy Speed. Without an add-on, the item offers to install it.
+- **TV** and **Movies** open Easy Channel and Easy Movie, **Music** opens Easy Music, **Weather** opens Easy Weather and shows the temperature and the sky of now, **Pictures** opens Easy Picture, **Files** opens Easy Files, and **Speed** opens Easy Speed. Without an add-on, the item offers to install it.
 - **Videos** opens the sources of Kodi, and **Add-ons** opens the installed add-ons, with a toolbar for search, repositories and updates. **Repositories** lists the add-ons of each repository with their categories, with [Monteiro Add-ons](script.monteiro.addons/README.md), which the skin installs with itself.
 - The buttons at the top right open Easy Bluetooth, Easy Connect, whose icon shows the Wi-Fi signal, the settings of Kodi and the power menu.
+- **AI**, the last of the settings sections, opens [Easy AI](script.easy.ai/README.md), which lets an AI assistant, as Claude or ChatGPT, control the TV, Easy Movie and Easy Channel when you ask it to. Without it, the item offers to install it.
 
 Read the [skin guide](skin.monteiro/README.md) for every screen.
 

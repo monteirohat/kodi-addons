@@ -13,7 +13,9 @@ import xbmc
 import xbmcgui
 import xbmcvfs
 
-from resources.lib import cinemeta, direct, drives, folders, github, m3u, movies_menu, probe, series, storage, stremio, torrents
+from resources.lib import cinemeta, direct, downloads, drives, folders, github, m3u, movies_menu, probe, series, storage, stremio, torrents
+from resources.lib.downloads import (DIRECT_JOBS, LOW_SPACE, PICKS_FILE, adopted_pick, engine, engine_settings, free_space,
+                                     picked_label, size_bytes)
 from resources.lib.watcher import Watcher
 
 
@@ -36,10 +38,6 @@ MANAGER_LISTS, MANAGER_EMPTY = 100, 300
 MANAGER_ADD, MANAGER_SETTINGS, MANAGER_CLOSE, MANAGER_GITHUB, MANAGER_REMOVED = 201, 202, 203, 204, 205
 CATALOG_WATCH, CATALOG_MY_LIST, CATALOG_SOURCES = 201, 202, 203
 SOURCES_LIST, SOURCES_EMPTY = 100, 300
-# Direct links waiting for the background service, which downloads them. See direct.py.
-DIRECT_JOBS = os.path.join(storage.PROFILE, "direct")
-# Files picked from torrents, as episodes chosen one by one from a season pack. See torrents.read_picks.
-PICKS_FILE = os.path.join(storage.PROFILE, "picks.json")
 ADDONS_LIST, ADDONS_ADD, ADDONS_CLOSE = 100, 201, 203
 # Types of the addon catalogs that are shown.
 CATALOG_TYPES = ("movie", "series", "anime")
@@ -49,8 +47,6 @@ TYPE_NAMES = {"movie": 30201, "series": 30117, "channel": 30288}
 LOAD_MORE_BEFORE = 12
 DOWNLOADS_LIST, DOWNLOADS_EMPTY = 100, 300
 DOWNLOADS_MAGNET, DOWNLOADS_FILE, DOWNLOADS_FOLDER, DOWNLOADS_CLOSE, DOWNLOADS_CLEAR = 201, 202, 203, 204, 205
-# Below this many free bytes, a download folder counts as full.
-LOW_SPACE = 200 << 20
 # Seconds between updates of the download list.
 DOWNLOADS_REFRESH = 2
 # Above this many lists, a repository search first asks for a filter such as a country code.
@@ -227,6 +223,20 @@ def next_episode(show, progress):
         if not states[index].get("watched"):
             return episodes[index], True
     return episodes[0], True
+
+
+def play_source(source):
+    """Play a direct link of the sources of a title, with its title and poster."""
+    url = source["url"]
+    if source.get("headers"):
+        # Kodi takes the request headers of a stream after a | in its address.
+        url += "|" + urlencode(source["headers"])
+    item = xbmcgui.ListItem(source["title"])
+    item.setArt({"poster": source.get("poster", ""), "thumb": source.get("poster", "")})
+    if ".m3u8" in source["url"]:
+        item.setMimeType("application/vnd.apple.mpegurl")
+        item.setContentLookup(False)
+    xbmc.Player().play(url, item)
 
 
 CANCELLED = object()
@@ -1388,24 +1398,15 @@ class MainWindow(xbmcgui.WindowXML):
         folder = folder and usable_folder(folder, size_bytes(source["size"]), source["size"] or "?")
         if not folder:
             return False
-        file_index = source.get("file_idx")
-        downloads = engine()
         busy(True)
         try:
-            downloads.start(folder, engine_settings())
-            added_before = {torrent["info_hash"] for torrent in downloads.torrents()}
             # A file of a pack, as an episode of a season, downloads alone, with the other files picked from the pack.
-            info_hash = downloads.add_magnet(source["magnet"], folder, download=file_index is None)
+            downloads.add_torrent(source, folder, origin)
         except torrents.EngineError as error:
             busy(False)
             xbmcgui.Dialog().ok(TITLE, text(30173, error))
             return False
         busy(False)
-        if file_index is not None and pick_file(downloads, info_hash, file_index, folder, info_hash in added_before):
-            threading.Thread(target=apply_picks_when_ready, args=(downloads, info_hash), daemon=True).start()
-        if origin and origin.get("id"):
-            threading.Thread(target=remember_origin, args=(downloads, info_hash, folder, source.get("file_idx"), origin),
-                             daemon=True).start()
         notify(text(30308, source["label"]))
         return True
 
@@ -1418,29 +1419,12 @@ class MainWindow(xbmcgui.WindowXML):
         folder = folder and usable_folder(folder)
         if not folder:
             return False
-        subfolder, name = direct.target_name(origin, source["url"], title)
-        path = os.path.join(folder, subfolder, name) if subfolder else os.path.join(folder, name)
-        stem, extension = os.path.splitext(path)
-        copy = 2
-        while os.path.exists(path) or os.path.exists(path + ".part"):
-            path, copy = "%s (%d)%s" % (stem, copy, extension), copy + 1
-        direct.add(DIRECT_JOBS, source["url"], source.get("headers"), path, os.path.splitext(os.path.basename(path))[0])
-        if origin and origin.get("id"):
-            storage.save_origins({path: origin})
+        _, path = downloads.add_direct(source, folder, title, origin)
         notify(text(30308, os.path.basename(path)))
         return True
 
     def play(self, source):
-        url = source["url"]
-        if source.get("headers"):
-            # Kodi takes the request headers of a stream after a | in its address.
-            url += "|" + urlencode(source["headers"])
-        item = xbmcgui.ListItem(source["title"])
-        item.setArt({"poster": source.get("poster", ""), "thumb": source.get("poster", "")})
-        if ".m3u8" in source["url"]:
-            item.setMimeType("application/vnd.apple.mpegurl")
-            item.setContentLookup(False)
-        xbmc.Player().play(url, item)
+        play_source(source)
 
 
 class MovieDetails(xbmcgui.WindowXMLDialog):
@@ -2114,85 +2098,9 @@ def rate_text(rate):
     return size_text(rate) + "/s"
 
 
-def engine():
-    return torrents.Engine(PATH, os.path.join(storage.PROFILE, "torrest"),
-                           android=xbmc.getCondVisibility("System.Platform.Android"))
-
-
-def engine_settings():
-    """Torrest settings from the add-on settings."""
-    return {"max_upload_rate": max(ADDON.getSettingInt("upload_limit"), 0) * 1024}
-
-
 def on_sd_card(path):
     """Whether a folder is on the card that holds the system of LibreELEC, which heavy writes wear out."""
     return xbmc.getCondVisibility("System.HasAddon(service.libreelec.settings)") and path.startswith("/storage")
-
-
-def pick_file(downloads, info_hash, file_index, folder, added_before):
-    """Add a file to the picks of a torrent, as an episode chosen from a season pack. Returns False when the torrent
-    already downloads all of its files, as one added whole before."""
-    picks = torrents.read_picks(PICKS_FILE)
-    pick = picks.get(info_hash)
-    if pick is None and added_before:
-        pick = adopted_pick(downloads, info_hash, folder)
-        if pick is None:
-            return False
-    pick = pick or {"files": [], "paused": [], "folder": folder}
-    if file_index not in pick["files"]:
-        pick["files"].append(file_index)
-    # Picking a paused file again resumes it.
-    pick["paused"] = [paused for paused in pick.get("paused", []) if paused != file_index]
-    picks[info_hash] = pick
-    torrents.write_picks(PICKS_FILE, picks)
-    return True
-
-
-def adopted_pick(downloads, info_hash, folder):
-    """Picks for a torrent that has none, as one whose files were picked before picks were kept: the files it
-    downloads, and those downloaded for titles of the catalog, whose paths are in the origins. None when it downloads
-    all of its files, or its files are not known yet."""
-    try:
-        files = downloads.files_status(info_hash)
-    except torrents.EngineError:
-        files = []
-    downloading = [item["id"] for item in files if (item.get("status") or {}).get("priority", 0) > 0]
-    if not files or len(downloading) == len(files):
-        return None
-    origins = storage.get_origins()
-    downloaded_for_titles = [item["id"] for item in files if item["id"] not in downloading
-                             and file_path(folder, item) in origins]
-    return {"files": downloading + downloaded_for_titles, "paused": [], "folder": folder}
-
-
-def apply_picks_when_ready(downloads, info_hash, timeout=600):
-    """Apply the picks of a torrent once its metadata arrives. Runs on a thread. The picks are read each time, so the
-    latest apply when several files were picked at once."""
-    deadline = time.time() + timeout
-    while time.time() < deadline:
-        pick = torrents.read_picks(PICKS_FILE).get(info_hash)
-        if pick is None:
-            return
-        try:
-            if downloads.apply_picks(info_hash, pick):
-                return
-        except torrents.EngineError:
-            pass
-        time.sleep(2)
-
-
-def file_path(folder, item):
-    """Where a file of a torrent is saved, from the folder of the torrent and the path Torrest gives."""
-    return folder.rstrip("/") + "/" + item["path"].lstrip("/")
-
-
-def picked_label(item, folder, origins):
-    """The name of a file picked from a torrent: its title of the catalog with its episode, as the direct links
-    show it, or its file name."""
-    origin = origins.get(file_path(folder, item)) or {}
-    if origin.get("kind") == "series" and origin.get("episode"):
-        return "%s S%02dE%02d" % (origin["name"], origin.get("season") or 1, origin["episode"])
-    return os.path.splitext(item.get("name") or posixpath.basename(item["path"]))[0]
 
 
 def picked_status(torrent, item, pick, free=None):
@@ -2217,28 +2125,6 @@ def picked_status(torrent, item, pick, free=None):
     if total:
         parts.append(size_text(total) if state == "finished" else text(30185, size_text(done), size_text(total)))
     return "  ·  ".join(parts), int(done * 100 / total) if total else 0, state
-
-
-def remember_origin(downloads, info_hash, folder, file_index, origin, timeout=600):
-    """Keep the catalog title of a download with the paths of its videos, once Torrest knows its files.
-
-    A single file, as an episode chosen from a season pack, takes the whole origin. Several videos, as a season
-    downloaded at once, keep only the series, so each episode takes its number from its file."""
-    deadline = time.time() + timeout
-    while time.time() < deadline:
-        try:
-            files = downloads.files(info_hash)
-        except torrents.EngineError:
-            files = []
-        if files:
-            break
-        time.sleep(3)
-    else:
-        return
-    chosen = [item for item in files if item.get("id") == file_index] if file_index is not None else \
-        [item for item in files if folders.is_video(item.get("path", ""))]
-    whole = dict(origin) if len(chosen) == 1 else {key: value for key, value in origin.items() if key not in ("season", "episode")}
-    storage.save_origins({file_path(folder, item): whole for item in chosen if item.get("path")})
 
 
 def choose_download_folder(current=""):
@@ -2275,23 +2161,6 @@ def usable_folder(folder, needed=None, size="?"):
         if not chosen or chosen == current:
             return None
         folder = chosen
-
-
-def size_bytes(size):
-    """Bytes of a size written as an addon writes it, as in "8.69 GB", or 0 when it cannot be read."""
-    match = re.match(r"([\d.,]+)\s*([KMGT])i?B", size or "", re.IGNORECASE)
-    if not match:
-        return 0
-    return int(float(match.group(1).replace(",", ".")) * 1024 ** " KMGT".index(match.group(2).upper()))
-
-
-def free_space(folder):
-    """Free bytes in a local folder, or None for a network folder, whose space Kodi cannot tell."""
-    try:
-        stats = os.statvfs(folder)
-    except (OSError, AttributeError):
-        return None
-    return stats.f_bavail * stats.f_frsize
 
 
 def direct_status(job):
@@ -2673,59 +2542,19 @@ class DownloadsWindow(xbmcgui.WindowXMLDialog):
         self.update()
 
     def pause_files(self, info_hash, file_ids, pause):
-        """Pause files picked from a torrent, or resume them, and the torrent with them when it was paused."""
-        picks = torrents.read_picks(PICKS_FILE)
-        pick = picks.get(info_hash)
-        if pick is None:
-            return
-        paused = set(pick.get("paused", []))
-        pick["paused"] = sorted(paused | set(file_ids)) if pause else sorted(paused - set(file_ids))
-        self.engine.apply_picks(info_hash, pick)
-        if not pause:
-            self.engine.resume(info_hash)
-        torrents.write_picks(PICKS_FILE, picks)
+        """Pause files picked from a torrent, or resume them. See downloads.pause_files."""
+        downloads.pause_files(self.engine, info_hash, file_ids, pause)
 
     def forget_files(self, info_hash, file_ids, delete=False):
-        """Take files picked from a torrent off the list, deleting them when delete. The torrent goes with its last
-        picked file."""
-        picks = torrents.read_picks(PICKS_FILE)
-        pick = picks.get(info_hash)
-        if pick is None:
-            return
-        pick["files"] = [file_id for file_id in pick["files"] if file_id not in file_ids]
-        pick["paused"] = [file_id for file_id in pick.get("paused", []) if file_id not in file_ids]
-        if not pick["files"]:
-            self.engine.remove(info_hash, delete)
-            del picks[info_hash]
-            torrents.write_picks(PICKS_FILE, picks)
-            return
-        paths = []
-        if delete:
-            folder = pick.get("folder", self.folder)
-            paths = [file_path(folder, item) for item in self.engine.files_status(info_hash) if item["id"] in file_ids]
-        self.engine.apply_picks(info_hash, pick)
-        torrents.write_picks(PICKS_FILE, picks)
-        for path in paths:
-            try:
-                os.remove(path)
-            except FileNotFoundError:
-                pass
-            except OSError as error:
-                raise torrents.EngineError(str(error))
+        """Take files picked from a torrent off the list, deleting them when delete. See downloads.forget_files."""
+        downloads.forget_files(self.engine, info_hash, file_ids, self.folder, delete)
 
     def forget_held(self, info_hash):
-        """Take a download that the engine has not loaded off the list. The engine takes it off itself when it loaded
-        it since."""
-        if self.engine.running() and info_hash not in self.engine.held():
-            self.engine.remove(info_hash, False)
-        else:
-            self.engine.forget(info_hash)
-        self.drop_pick(info_hash)
+        """Take a download that the engine has not loaded off the list. See downloads.forget_held."""
+        downloads.forget_held(self.engine, info_hash)
 
     def drop_pick(self, info_hash):
-        picks = torrents.read_picks(PICKS_FILE)
-        if picks.pop(info_hash, None) is not None:
-            torrents.write_picks(PICKS_FILE, picks)
+        downloads.drop_pick(info_hash)
 
     def clear(self):
         """Take every download off the list, keeping their files. Downloads that have not finished stop when taken

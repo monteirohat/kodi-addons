@@ -42,7 +42,7 @@ Registre o repositório **Monteiro** no Kodi uma vez, pelo endereço web, e todo
 1. No Kodi, abra **Configurações > Sistema > Add-ons** e ligue **Fontes desconhecidas**.
 2. Abra **Configurações > Gerenciador de arquivos > Adicionar fonte**, selecione **&lt;Nenhum&gt;**, digite `https://monteirohat.github.io/kodi-addons/`, dê o nome **Monteiro** à fonte e selecione **OK**.
 3. Abra **Configurações > Add-ons > Instalar via arquivo zip > Monteiro** e selecione **repository.monteiromedia-1.0.5.zip**. Espere o aviso de que o repositório **Monteiro** foi instalado.
-4. Abra **Instalar via repositório > Monteiro** e instale os add-ons que quiser. O Easy Channel e o Easy Movie ficam em **Add-ons de vídeo**, o HDMI Switcher, o Easy Files, o Easy Speed, o Easy Connect e o Easy Bluetooth em **Add-ons de programas**, o Easy Picture em **Add-ons de imagens** e o Easy Music em **Add-ons de música**.
+4. Abra **Instalar via repositório > Monteiro** e instale os add-ons que quiser. O Easy Channel e o Easy Movie ficam em **Add-ons de vídeo**, o HDMI Switcher, o Easy Files, o Easy Speed, o Easy Connect, o Easy Bluetooth, o Easy AI e o Easy Weather em **Add-ons de programas**, o Easy Picture em **Add-ons de imagens** e o Easy Music em **Add-ons de música**.
 
 As atualizações chegam pelo repositório. Se uma ainda não aparecer, abra o menu de contexto do **Monteiro** e selecione **Verificar atualizações**. Se o aparelho com Kodi estiver sem internet, baixe o ZIP na [última release](https://github.com/monteirohat/kodi-addons/releases/latest), copie para um pendrive e use **Instalar via arquivo zip**.
 
@@ -132,6 +132,22 @@ As atualizações chegam pelo repositório. Se uma ainda não aparecer, abra o m
       Pareie e conecte fones, caixas de som, teclados e controles de jogo, com a bateria deles.
       <br><br>
       <a href="#easy-bluetooth">Resumo</a> · <a href="script.easy.bluetooth/README.md">Guia</a>
+    </td>
+    <td align="center" width="33%">
+      <a href="script.easy.ai/README.md"><img src="script.easy.ai/resources/icon.png" alt="Easy AI" width="120"></a>
+      <h3>Easy AI</h3>
+      Deixe um assistente de IA, como o Claude ou o ChatGPT, controlar a TV, o Easy Movie e o Easy Channel quando você pedir.
+      <br><br>
+      <a href="#easy-ai">Resumo</a> · <a href="script.easy.ai/README.md">Guia</a>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="33%">
+      <a href="script.easy.weather/README.md"><img src="script.easy.weather/resources/icon.png" alt="Easy Weather" width="120"></a>
+      <h3>Easy Weather</h3>
+      O tempo agora, as próximas 24 horas e a semana, do Open-Meteo, também na tela inicial do skin.
+      <br><br>
+      <a href="#easy-weather">Resumo</a> · <a href="script.easy.weather/README.md">Guia</a>
     </td>
   </tr>
 </table>
@@ -237,6 +253,7 @@ Leia o [guia do Easy Picture](script.easy.picture/README.md) para conhecer cada 
 - Uma playlist para cada pasta de músicas, com Todas as músicas e as suas curtidas primeiro.
 - A barra do player tem a capa, o título e o artista, tocar e pausar, anterior e próxima, aleatório, repetir, um coração e o progresso da música.
 - Segure o **OK** numa música para tocá-la em seguida, adicioná-la à fila, curti-la ou ver os detalhes. A música continua tocando quando o Easy Music fecha.
+- A música enviada por **AirPlay** de um iPhone, iPad ou Mac, do Spotify, do Apple Music ou de qualquer outro app, abre uma tela própria com a capa, o título e o artista, e botões que também controlam o celular.
 
 ![Easy Music](script.easy.music/resources/screenshots/screenshot-01.jpg)
 
@@ -290,6 +307,38 @@ Leia o [guia do Easy Connect](script.easy.connect/README.md) para conhecer cada 
 
 Leia o [guia do Easy Bluetooth](script.easy.bluetooth/README.md) para conhecer cada recurso. O guia está em inglês.
 
+### Easy AI
+
+<img src="script.easy.ai/resources/icon.png" alt="Easy AI" width="72" align="left">
+
+**Peça a um assistente de IA para comandar a TV.** O Claude ou o ChatGPT controlam o Kodi, o Easy Movie e o Easy Channel quando você pede, pelo Model Context Protocol.
+
+<br clear="left">
+
+- Ligado na sua janela, ele deixa um assistente da sua rede ver o que está tocando, pausar, avançar, mudar o volume, as legendas e o áudio, buscar na biblioteca, abrir add-ons e apertar as teclas do controle remoto.
+- Com o Easy Movie, o assistente busca no catálogo, lista as fontes de um título, adiciona, pausa e remove downloads e toca filmes e episódios. Com o Easy Channel, ele lista e toca canais.
+- A janela mostra se ele está rodando, o endereço privado com a chave secreta, as ferramentas por add-on, as últimas chamadas e como conectar o Claude e o ChatGPT. O skin Monteiro abre o Easy AI pelo **IA**, a última das seções das configurações.
+
+![Easy AI](script.easy.ai/resources/screenshots/screenshot-01.jpg)
+
+Leia o [guia do Easy AI](script.easy.ai/README.md) para conhecer cada recurso. O guia está em inglês.
+
+### Easy Weather
+
+<img src="script.easy.weather/resources/icon.png" alt="Easy Weather" width="72" align="left">
+
+**A previsão do tempo de hoje e dos próximos dias, do sofá.** O tempo agora fica à esquerda, do Open-Meteo, que é gratuito e não pede conta.
+
+<br clear="left">
+
+- **Hoje** tem as próximas 24 horas com a chance de chuva, e a umidade, o vento, a chuva, o índice UV, o nascer e o pôr do sol do dia. **Próximos dias** tem a previsão da semana.
+- Ele segue o local do tempo do Kodi, ou uma cidade que você buscar, nas unidades das configurações regionais do Kodi.
+- Quando a internet falha, a última previsão fica na tela e o Easy Weather tenta de novo sozinho. **Clima** na tela inicial do skin Monteiro mostra a temperatura e o céu de agora.
+
+![Easy Weather](script.easy.weather/resources/screenshots/screenshot-01.jpg)
+
+Leia o [guia do Easy Weather](script.easy.weather/README.md) para conhecer cada recurso. O guia está em inglês.
+
 > [!NOTE]
 > O Easy Channel e o Easy Movie não oferecem nenhum conteúdo. Eles tocam as listas M3U que você adiciona, e você é responsável por usar só listas que tem permissão para assistir. Os repositórios sugeridos do GitHub reúnem canais gratuitos e públicos e filmes em domínio público, e são mantidos por terceiros.
 
@@ -299,9 +348,10 @@ Um skin para o Kodi no visual dos add-ons, sob a licença MIT. A tela inicial ab
 
 ![Tela inicial do skin Monteiro](.github/assets/monteiro-skin.jpg)
 
-- **TV**, **Filmes** e **Séries** abrem o Easy Channel e o Easy Movie, **Música** abre o Easy Music, **Imagens** abre o Easy Picture, **Arquivos** abre o Easy Files e **Velocidade** abre o Easy Speed. Sem o add-on, o item oferece a instalação.
+- **TV** e **Filmes** abrem o Easy Channel e o Easy Movie, **Música** abre o Easy Music, **Clima** abre o Easy Weather e mostra a temperatura e o céu de agora, **Imagens** abre o Easy Picture, **Arquivos** abre o Easy Files e **Velocidade** abre o Easy Speed. Sem o add-on, o item oferece a instalação.
 - **Vídeos** abre as fontes do Kodi, e **Add-ons** abre os add-ons instalados, com uma barra para busca, repositórios e atualizações. **Repositórios** lista os add-ons de cada repositório com as categorias, pelo [Monteiro Add-ons](script.monteiro.addons/README.md), que o skin instala junto.
 - Os botões no canto superior direito abrem o Easy Bluetooth, o Easy Connect, cujo ícone mostra o sinal do Wi-Fi, as configurações do Kodi e o menu de energia.
+- **IA**, a última das seções das configurações, abre o [Easy AI](script.easy.ai/README.md), que deixa um assistente de IA, como o Claude ou o ChatGPT, controlar a TV, o Easy Movie e o Easy Channel quando você pedir. Sem ele, o item oferece a instalação.
 
 Leia o [guia do skin](skin.monteiro/README.md), em inglês, para conhecer cada tela.
 

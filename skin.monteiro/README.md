@@ -1,6 +1,6 @@
 # Monteiro skin
 
-A dark skin for Kodi in the design of Easy Channel and Easy Movie. **TV**, **Movies** and **Series** on the home screen open the Easy add-ons directly, without the menu services they use with other skins.
+A dark skin for Kodi in the design of Easy Channel and Easy Movie. **TV**, **Movies**, **Music** and **Weather** on the home screen open the Easy add-ons directly, without the menu services they use with other skins.
 
 > [!WARNING]
 > Preview. The home screen, Videos, Music and Pictures, dialogs, keyboard, settings, add-on browser, file manager, media sources, system information, profiles, favourites, games, live TV, power menu and player controls are included. Some rarely used windows of Kodi are not included yet, and open nothing in this skin: the playlist and smart playlist editors, video bookmarks, the color picker, game controllers and the in-game menu, the PVR channel and group managers, and screen calibration.
@@ -20,10 +20,10 @@ To go back, open **Settings > Interface > Skin** and select **Estuary**.
 | Item | Opens |
 | --- | --- |
 | **TV** | Easy Channel. Without it, Kodi offers to install it. |
-| **Movies** | Easy Movie. Without it, Kodi offers to install it. |
-| **Series** | Easy Movie on its series. |
+| **Movies** | Easy Movie, with its movies and series. Without it, Kodi offers to install it. |
 | **Videos** | The video sources and folders of Kodi. |
 | **Music** | Easy Music. Without it, Kodi offers to install it. |
+| **Weather** | [Easy Weather](../script.easy.weather/README.md), the weather of today and the next days. Without it, Kodi offers to install it. While Easy Weather is installed, the tile shows the temperature next to its name and the sky of now as its icon, which its service keeps up to date. |
 
 The smaller row under the tiles:
 
@@ -40,8 +40,10 @@ The round buttons at the top right open:
 | --- | --- |
 | **Bluetooth** | [Easy Bluetooth](../script.easy.bluetooth/README.md), which pairs and connects Bluetooth devices. Without it, Kodi offers to install it. It shows on LibreELEC, and wherever Easy Bluetooth is installed. Its icon is crossed when the Bluetooth is off, and has a dot on each side while a device is connected. |
 | **Wi-Fi** | [Easy Connect](../script.easy.connect/README.md), which manages the Wi-Fi. Without it, on LibreELEC, Kodi offers to install it; on other systems, the system information. Its icon shows the Wi-Fi signal while Easy Connect is installed, or a cable for a wired connection. |
-| **Settings** | The settings sections of Kodi, the file manager and the system information. |
+| **Settings** | The settings sections of Kodi, the file manager, the system information and **AI**. |
 | **Power** | The power menu. |
+
+**AI**, the last of the settings sections, opens [Easy AI](../script.easy.ai/README.md), which lets an AI assistant, as Claude or ChatGPT, control the device when you ask it to: what plays, the volume, Easy Movie downloads, Easy Channel channels and more. Without it, Kodi offers to install it.
 
 Videos played outside the Easy add-ons show round controls to go back or forward 10 seconds, play and pause, and stop, and a time bar while paused.
 

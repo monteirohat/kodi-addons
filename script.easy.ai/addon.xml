@@ -1,0 +1,29 @@
+<?xml version='1.0' encoding='utf-8'?>
+<addon id="script.easy.ai" name="Easy AI" version="1.0.0" provider-name="Monteiro">
+  <requires>
+    <import addon="xbmc.python" version="3.0.1" />
+  </requires>
+  <extension point="xbmc.python.script" library="default.py">
+    <provides>executable</provides>
+  </extension>
+  <extension point="xbmc.service" library="service.py" />
+  <extension point="xbmc.addon.metadata">
+    <summary lang="en_GB">Let an AI assistant, as Claude or ChatGPT, control Kodi when you ask</summary>
+    <summary lang="pt_BR">Deixe um assistente de IA, como o Claude ou o ChatGPT, controlar o Kodi quando você pedir</summary>
+    <description lang="en_GB">Easy AI is an MCP server, the protocol AI assistants use to run tools, in the design of the Monteiro add-ons. Turned on in its window, it lets an assistant on your network see what plays and the state of the device, pause, seek, change the volume, the subtitles and the audio, show notifications, search the video library, open add-ons and screens, press the keys of the remote, and restart Kodi or the device, which it refuses while something plays unless you confirm. Add-ons can offer their own tools: with Easy Movie, the assistant searches the catalog, lists the sources of a title by addon, adds, pauses, resumes and removes downloads and plays movies and episodes, and with Easy Channel it lists and plays channels. The window shows whether it runs, the address to give the assistant, with a long secret key made the first time it is turned on, the tools by add-on, the last calls and how to connect Claude and ChatGPT. It is off by default. With the Monteiro skin, the AI button of the settings opens Easy AI.</description>
+    <description lang="pt_BR">O Easy AI é um servidor MCP, o protocolo que os assistentes de IA usam para executar ferramentas, no visual dos add-ons Monteiro. Ligado na sua janela, ele deixa um assistente da sua rede ver o que está tocando e o estado do aparelho, pausar, avançar, mudar o volume, as legendas e o áudio, mostrar avisos, buscar na biblioteca de vídeos, abrir add-ons e telas, apertar as teclas do controle remoto e reiniciar o Kodi ou o aparelho, o que ele recusa enquanto algo toca, a não ser que você confirme. Add-ons podem oferecer as suas próprias ferramentas: com o Easy Movie, o assistente busca no catálogo, lista as fontes de um título por addon, adiciona, pausa, retoma e remove downloads e toca filmes e episódios, e com o Easy Channel ele lista e toca canais. A janela mostra se ele está rodando, o endereço para passar ao assistente, com uma chave secreta longa criada na primeira vez em que ele é ligado, as ferramentas por add-on, as últimas chamadas e como conectar o Claude e o ChatGPT. Ele vem desligado. Com o skin Monteiro, o botão IA dos ajustes abre o Easy AI.</description>
+    <disclaimer lang="en_GB">An assistant connected to Easy AI can control Kodi and the add-ons that offer tools. Keep the secret key private, and expose the server outside your network only if you understand the risks.</disclaimer>
+    <disclaimer lang="pt_BR">Um assistente conectado ao Easy AI pode controlar o Kodi e os add-ons que oferecem ferramentas. Mantenha a chave secreta em segredo e só exponha o servidor fora da sua rede se você entender os riscos.</disclaimer>
+    <platform>all</platform>
+    <license>MIT</license>
+    <website>https://github.com/monteirohat/kodi-addons</website>
+    <source>https://github.com/monteirohat/kodi-addons/tree/main/script.easy.ai</source>
+    <news>1.0.0 - First release.</news>
+    <assets>
+      <icon>resources/icon.png</icon>
+      <fanart>resources/fanart.jpg</fanart>
+      <screenshot>resources/screenshots/screenshot-01.jpg</screenshot>
+      <screenshot>resources/screenshots/screenshot-02.jpg</screenshot>
+    </assets>
+  </extension>
+</addon>

@@ -1,0 +1,320 @@
+# Easy Weather language file
+msgid ""
+msgstr ""
+"Language: en_GB\n"
+
+msgctxt "#30000"
+msgid "Easy Weather"
+msgstr ""
+
+msgctxt "#30001"
+msgid "Today"
+msgstr ""
+
+msgctxt "#30002"
+msgid "Next days"
+msgstr ""
+
+msgctxt "#30003"
+msgid "Location"
+msgstr ""
+
+msgctxt "#30004"
+msgid "Now"
+msgstr ""
+
+msgctxt "#30005"
+msgid "Tomorrow"
+msgstr ""
+
+msgctxt "#30010"
+msgid "Search for a city"
+msgstr ""
+
+msgctxt "#30011"
+msgid "Use the location of Kodi"
+msgstr ""
+
+msgctxt "#30012"
+msgid "Update now"
+msgstr ""
+
+msgctxt "#30020"
+msgid "Next 24 hours"
+msgstr ""
+
+msgctxt "#30021"
+msgid "The forecast of the week for {0}"
+msgstr ""
+
+msgctxt "#30022"
+msgid "Where the forecast is for"
+msgstr ""
+
+msgctxt "#30023"
+msgid "Today in detail"
+msgstr ""
+
+msgctxt "#30030"
+msgid "Max. {0}  ·  Min. {1}"
+msgstr ""
+
+msgctxt "#30031"
+msgid "Feels like {0}"
+msgstr ""
+
+msgctxt "#30032"
+msgid "Humidity"
+msgstr ""
+
+msgctxt "#30033"
+msgid "Wind"
+msgstr ""
+
+msgctxt "#30034"
+msgid "Rain today"
+msgstr ""
+
+msgctxt "#30035"
+msgid "UV index"
+msgstr ""
+
+msgctxt "#30036"
+msgid "Sunrise"
+msgstr ""
+
+msgctxt "#30037"
+msgid "Sunset"
+msgstr ""
+
+msgctxt "#30050"
+msgid "Fetching the weather…"
+msgstr ""
+
+msgctxt "#30051"
+msgid "Updating…"
+msgstr ""
+
+msgctxt "#30052"
+msgid "Updated at {0}  ·  Open-Meteo.com"
+msgstr ""
+
+msgctxt "#30053"
+msgid "Open-Meteo did not answer. Forecast of {0}; trying again."
+msgstr ""
+
+msgctxt "#30054"
+msgid "Open-Meteo did not answer. Trying again."
+msgstr ""
+
+msgctxt "#30055"
+msgid "Choose a city in Location."
+msgstr ""
+
+msgctxt "#30056"
+msgid "Search for your city to see its weather."
+msgstr ""
+
+msgctxt "#30057"
+msgid "Open-Meteo did not answer, so there is no forecast to show yet. Easy Weather tries again by itself; if it takes long, check the internet connection."
+msgstr ""
+
+msgctxt "#30060"
+msgid "N"
+msgstr ""
+
+msgctxt "#30061"
+msgid "NE"
+msgstr ""
+
+msgctxt "#30062"
+msgid "E"
+msgstr ""
+
+msgctxt "#30063"
+msgid "SE"
+msgstr ""
+
+msgctxt "#30064"
+msgid "S"
+msgstr ""
+
+msgctxt "#30065"
+msgid "SW"
+msgstr ""
+
+msgctxt "#30066"
+msgid "W"
+msgstr ""
+
+msgctxt "#30067"
+msgid "NW"
+msgstr ""
+
+msgctxt "#30070"
+msgid "Name of the city"
+msgstr ""
+
+msgctxt "#30071"
+msgid "Could not search: Open-Meteo did not answer."
+msgstr ""
+
+msgctxt "#30072"
+msgid "No city named {0}"
+msgstr ""
+
+msgctxt "#30073"
+msgid "Choose the city"
+msgstr ""
+
+msgctxt "#30074"
+msgid "The weather of Kodi has no location. Search for a city instead."
+msgstr ""
+
+msgctxt "#30080"
+msgid "The location of the weather of Kodi, in {0}."
+msgstr ""
+
+msgctxt "#30081"
+msgid "Chosen in Easy Weather."
+msgstr ""
+
+msgctxt "#30082"
+msgid "Temperature in {0} and wind in {1}, as in the regional settings of Kodi."
+msgstr ""
+
+msgctxt "#30083"
+msgid "No location yet"
+msgstr ""
+
+msgctxt "#30084"
+msgid "Weather data by Open-Meteo.com, under the CC BY 4.0 license."
+msgstr ""
+
+msgctxt "#30090"
+msgid "."
+msgstr ""
+
+msgctxt "#30100"
+msgid "Clear sky"
+msgstr ""
+
+msgctxt "#30101"
+msgid "Mainly clear"
+msgstr ""
+
+msgctxt "#30102"
+msgid "Partly cloudy"
+msgstr ""
+
+msgctxt "#30103"
+msgid "Cloudy"
+msgstr ""
+
+msgctxt "#30104"
+msgid "Fog"
+msgstr ""
+
+msgctxt "#30105"
+msgid "Freezing fog"
+msgstr ""
+
+msgctxt "#30106"
+msgid "Light drizzle"
+msgstr ""
+
+msgctxt "#30107"
+msgid "Drizzle"
+msgstr ""
+
+msgctxt "#30108"
+msgid "Heavy drizzle"
+msgstr ""
+
+msgctxt "#30109"
+msgid "Freezing drizzle"
+msgstr ""
+
+msgctxt "#30110"
+msgid "Light rain"
+msgstr ""
+
+msgctxt "#30111"
+msgid "Rain"
+msgstr ""
+
+msgctxt "#30112"
+msgid "Heavy rain"
+msgstr ""
+
+msgctxt "#30113"
+msgid "Freezing rain"
+msgstr ""
+
+msgctxt "#30114"
+msgid "Light snow"
+msgstr ""
+
+msgctxt "#30115"
+msgid "Snow"
+msgstr ""
+
+msgctxt "#30116"
+msgid "Heavy snow"
+msgstr ""
+
+msgctxt "#30117"
+msgid "Snow grains"
+msgstr ""
+
+msgctxt "#30118"
+msgid "Light showers"
+msgstr ""
+
+msgctxt "#30119"
+msgid "Showers"
+msgstr ""
+
+msgctxt "#30120"
+msgid "Heavy showers"
+msgstr ""
+
+msgctxt "#30121"
+msgid "Snow showers"
+msgstr ""
+
+msgctxt "#30122"
+msgid "Heavy snow showers"
+msgstr ""
+
+msgctxt "#30123"
+msgid "Thunderstorm"
+msgstr ""
+
+msgctxt "#30124"
+msgid "Thunderstorm with hail"
+msgstr ""
+
+msgctxt "#30125"
+msgid "Thunderstorm with heavy hail"
+msgstr ""
+
+msgctxt "#30140"
+msgid "Low"
+msgstr ""
+
+msgctxt "#30141"
+msgid "Moderate"
+msgstr ""
+
+msgctxt "#30142"
+msgid "High"
+msgstr ""
+
+msgctxt "#30143"
+msgid "Very high"
+msgstr ""
+
+msgctxt "#30144"
+msgid "Extreme"
+msgstr ""

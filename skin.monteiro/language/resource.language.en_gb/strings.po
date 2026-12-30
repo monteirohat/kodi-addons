@@ -11,10 +11,6 @@ msgctxt "#31001"
 msgid "Movies"
 msgstr ""
 
-msgctxt "#31002"
-msgid "Series"
-msgstr ""
-
 msgctxt "#31003"
 msgid "Add-ons"
 msgstr ""
@@ -85,6 +81,14 @@ msgstr ""
 
 msgctxt "#31050"
 msgid "Speed"
+msgstr ""
+
+msgctxt "#31051"
+msgid "AI"
+msgstr ""
+
+msgctxt "#31060"
+msgid "Weather"
 msgstr ""
 
 msgctxt "#31013"

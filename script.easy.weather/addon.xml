@@ -1,0 +1,27 @@
+<?xml version='1.0' encoding='utf-8'?>
+<addon id="script.easy.weather" name="Easy Weather" version="1.0.0" provider-name="Monteiro">
+  <requires>
+    <import addon="xbmc.python" version="3.0.1" />
+  </requires>
+  <extension point="xbmc.python.script" library="default.py">
+    <provides>executable</provides>
+  </extension>
+  <extension point="xbmc.service" library="service.py" />
+  <extension point="xbmc.addon.metadata">
+    <summary lang="en_GB">The weather of today and the next days, for the remote control</summary>
+    <summary lang="pt_BR">A previsão do tempo de hoje e dos próximos dias, pelo controle remoto</summary>
+    <description lang="en_GB">Easy Weather shows the weather in the design of the Monteiro add-ons, from Open-Meteo, which is free and needs no account. On the left, the weather now: the sky, the temperature, the highest and lowest of the day and the temperature it feels like. Today has the next 24 hours, hour by hour with the chance of rain, and the humidity, the wind, the rain of the day, the UV index, the sunrise and the sunset. Next days has the forecast of the week. Easy Weather follows the location of the weather of Kodi, or a city you search for, in the units of the regional settings of Kodi. When the internet fails, it keeps the last forecast on the screen, says from when it is and tries again by itself. With the Monteiro skin, Weather on the home screen opens Easy Weather and shows the temperature and the sky of now.</description>
+    <description lang="pt_BR">O Easy Weather mostra a previsão do tempo no visual dos add-ons Monteiro, do Open-Meteo, que é gratuito e não pede conta. À esquerda, o tempo agora: o céu, a temperatura, a máxima e a mínima do dia e a sensação térmica. Hoje tem as próximas 24 horas, hora a hora com a chance de chuva, e a umidade, o vento, a chuva do dia, o índice UV, o nascer e o pôr do sol. Próximos dias tem a previsão da semana. O Easy Weather segue o local do tempo do Kodi, ou uma cidade que você buscar, nas unidades das configurações regionais do Kodi. Quando a internet falha, ele mantém a última previsão na tela, diz de quando ela é e tenta de novo sozinho. Com o skin Monteiro, Clima na tela inicial abre o Easy Weather e mostra a temperatura e o céu de agora.</description>
+    <platform>all</platform>
+    <license>MIT</license>
+    <website>https://github.com/monteirohat/kodi-addons</website>
+    <source>https://github.com/monteirohat/kodi-addons/tree/main/script.easy.weather</source>
+    <news>1.0.0 - First release.</news>
+    <assets>
+      <icon>resources/icon.png</icon>
+      <fanart>resources/fanart.jpg</fanart>
+      <screenshot>resources/screenshots/screenshot-01.jpg</screenshot>
+      <screenshot>resources/screenshots/screenshot-02.jpg</screenshot>
+    </assets>
+  </extension>
+</addon>

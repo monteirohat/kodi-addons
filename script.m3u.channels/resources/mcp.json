@@ -1,0 +1,37 @@
+{
+ "version": 1,
+ "tools": [
+  {
+   "name": "channels_list",
+   "title": "Channels",
+   "description": "List the TV channels of Easy Channel, from the lists the user added: each with its name, groups, list and whether it is a favorite. Without a query or group, also lists the groups. Find a channel by part of its name before playing it.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "query": {"type": "string", "maxLength": 100, "description": "Part of the channel name, accents and case ignored."},
+     "group": {"type": "string", "maxLength": 100, "description": "Only the channels of this group."},
+     "favorites": {"type": "boolean", "default": false, "description": "Only the favorite channels."},
+     "limit": {"type": "integer", "minimum": 1, "maximum": 200, "default": 50}
+    },
+    "additionalProperties": false
+   },
+   "annotations": {"readOnlyHint": true, "idempotentHint": true},
+   "timeout": 30
+  },
+  {
+   "name": "channels_play",
+   "title": "Play a channel",
+   "description": "Play a TV channel of Easy Channel on the TV, by its name: the channel named so, or the only one whose name starts with or holds it. When several match, the answer names them, to ask the user. When Easy Channel is closed it opens in its TV player on the channel, where Up and Down change channel. It replaces what is playing.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "name": {"type": "string", "minLength": 1, "maxLength": 100},
+     "group": {"type": "string", "maxLength": 100, "description": "Look only in this group."}
+    },
+    "required": ["name"],
+    "additionalProperties": false
+   },
+   "timeout": 30
+  }
+ ]
+}

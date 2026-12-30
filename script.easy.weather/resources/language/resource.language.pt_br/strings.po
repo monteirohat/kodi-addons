@@ -1,0 +1,320 @@
+# Easy Weather language file
+msgid ""
+msgstr ""
+"Language: pt_BR\n"
+
+msgctxt "#30000"
+msgid "Easy Weather"
+msgstr "Easy Weather"
+
+msgctxt "#30001"
+msgid "Today"
+msgstr "Hoje"
+
+msgctxt "#30002"
+msgid "Next days"
+msgstr "Próximos dias"
+
+msgctxt "#30003"
+msgid "Location"
+msgstr "Local"
+
+msgctxt "#30004"
+msgid "Now"
+msgstr "Agora"
+
+msgctxt "#30005"
+msgid "Tomorrow"
+msgstr "Amanhã"
+
+msgctxt "#30010"
+msgid "Search for a city"
+msgstr "Buscar uma cidade"
+
+msgctxt "#30011"
+msgid "Use the location of Kodi"
+msgstr "Usar o local do Kodi"
+
+msgctxt "#30012"
+msgid "Update now"
+msgstr "Atualizar agora"
+
+msgctxt "#30020"
+msgid "Next 24 hours"
+msgstr "Próximas 24 horas"
+
+msgctxt "#30021"
+msgid "The forecast of the week for {0}"
+msgstr "A previsão da semana para {0}"
+
+msgctxt "#30022"
+msgid "Where the forecast is for"
+msgstr "De onde é a previsão"
+
+msgctxt "#30023"
+msgid "Today in detail"
+msgstr "Hoje em detalhes"
+
+msgctxt "#30030"
+msgid "Max. {0}  ·  Min. {1}"
+msgstr "Máx. {0}  ·  Mín. {1}"
+
+msgctxt "#30031"
+msgid "Feels like {0}"
+msgstr "Sensação de {0}"
+
+msgctxt "#30032"
+msgid "Humidity"
+msgstr "Umidade"
+
+msgctxt "#30033"
+msgid "Wind"
+msgstr "Vento"
+
+msgctxt "#30034"
+msgid "Rain today"
+msgstr "Chuva hoje"
+
+msgctxt "#30035"
+msgid "UV index"
+msgstr "Índice UV"
+
+msgctxt "#30036"
+msgid "Sunrise"
+msgstr "Nascer do sol"
+
+msgctxt "#30037"
+msgid "Sunset"
+msgstr "Pôr do sol"
+
+msgctxt "#30050"
+msgid "Fetching the weather…"
+msgstr "Buscando a previsão do tempo…"
+
+msgctxt "#30051"
+msgid "Updating…"
+msgstr "Atualizando…"
+
+msgctxt "#30052"
+msgid "Updated at {0}  ·  Open-Meteo.com"
+msgstr "Atualizado às {0}  ·  Open-Meteo.com"
+
+msgctxt "#30053"
+msgid "Open-Meteo did not answer. Forecast of {0}; trying again."
+msgstr "O Open-Meteo não respondeu. Previsão das {0}; tentando de novo."
+
+msgctxt "#30054"
+msgid "Open-Meteo did not answer. Trying again."
+msgstr "O Open-Meteo não respondeu. Tentando de novo."
+
+msgctxt "#30055"
+msgid "Choose a city in Location."
+msgstr "Escolha uma cidade em Local."
+
+msgctxt "#30056"
+msgid "Search for your city to see its weather."
+msgstr "Busque a sua cidade para ver a previsão do tempo."
+
+msgctxt "#30057"
+msgid "Open-Meteo did not answer, so there is no forecast to show yet. Easy Weather tries again by itself; if it takes long, check the internet connection."
+msgstr "O Open-Meteo não respondeu, então ainda não há previsão para mostrar. O Easy Weather tenta de novo sozinho; se demorar, verifique a conexão com a internet."
+
+msgctxt "#30060"
+msgid "N"
+msgstr "N"
+
+msgctxt "#30061"
+msgid "NE"
+msgstr "NE"
+
+msgctxt "#30062"
+msgid "E"
+msgstr "L"
+
+msgctxt "#30063"
+msgid "SE"
+msgstr "SE"
+
+msgctxt "#30064"
+msgid "S"
+msgstr "S"
+
+msgctxt "#30065"
+msgid "SW"
+msgstr "SO"
+
+msgctxt "#30066"
+msgid "W"
+msgstr "O"
+
+msgctxt "#30067"
+msgid "NW"
+msgstr "NO"
+
+msgctxt "#30070"
+msgid "Name of the city"
+msgstr "Nome da cidade"
+
+msgctxt "#30071"
+msgid "Could not search: Open-Meteo did not answer."
+msgstr "Não foi possível buscar: o Open-Meteo não respondeu."
+
+msgctxt "#30072"
+msgid "No city named {0}"
+msgstr "Nenhuma cidade com o nome {0}"
+
+msgctxt "#30073"
+msgid "Choose the city"
+msgstr "Escolha a cidade"
+
+msgctxt "#30074"
+msgid "The weather of Kodi has no location. Search for a city instead."
+msgstr "O tempo do Kodi não tem local. Busque uma cidade."
+
+msgctxt "#30080"
+msgid "The location of the weather of Kodi, in {0}."
+msgstr "O local do tempo do Kodi, no {0}."
+
+msgctxt "#30081"
+msgid "Chosen in Easy Weather."
+msgstr "Escolhido no Easy Weather."
+
+msgctxt "#30082"
+msgid "Temperature in {0} and wind in {1}, as in the regional settings of Kodi."
+msgstr "Temperatura em {0} e vento em {1}, como nas configurações regionais do Kodi."
+
+msgctxt "#30083"
+msgid "No location yet"
+msgstr "Nenhum local ainda"
+
+msgctxt "#30084"
+msgid "Weather data by Open-Meteo.com, under the CC BY 4.0 license."
+msgstr "Dados do tempo do Open-Meteo.com, sob a licença CC BY 4.0."
+
+msgctxt "#30090"
+msgid "."
+msgstr ","
+
+msgctxt "#30100"
+msgid "Clear sky"
+msgstr "Céu limpo"
+
+msgctxt "#30101"
+msgid "Mainly clear"
+msgstr "Poucas nuvens"
+
+msgctxt "#30102"
+msgid "Partly cloudy"
+msgstr "Parcialmente nublado"
+
+msgctxt "#30103"
+msgid "Cloudy"
+msgstr "Nublado"
+
+msgctxt "#30104"
+msgid "Fog"
+msgstr "Neblina"
+
+msgctxt "#30105"
+msgid "Freezing fog"
+msgstr "Neblina com geada"
+
+msgctxt "#30106"
+msgid "Light drizzle"
+msgstr "Garoa fraca"
+
+msgctxt "#30107"
+msgid "Drizzle"
+msgstr "Garoa"
+
+msgctxt "#30108"
+msgid "Heavy drizzle"
+msgstr "Garoa forte"
+
+msgctxt "#30109"
+msgid "Freezing drizzle"
+msgstr "Garoa congelante"
+
+msgctxt "#30110"
+msgid "Light rain"
+msgstr "Chuva fraca"
+
+msgctxt "#30111"
+msgid "Rain"
+msgstr "Chuva"
+
+msgctxt "#30112"
+msgid "Heavy rain"
+msgstr "Chuva forte"
+
+msgctxt "#30113"
+msgid "Freezing rain"
+msgstr "Chuva congelante"
+
+msgctxt "#30114"
+msgid "Light snow"
+msgstr "Neve fraca"
+
+msgctxt "#30115"
+msgid "Snow"
+msgstr "Neve"
+
+msgctxt "#30116"
+msgid "Heavy snow"
+msgstr "Neve forte"
+
+msgctxt "#30117"
+msgid "Snow grains"
+msgstr "Grãos de neve"
+
+msgctxt "#30118"
+msgid "Light showers"
+msgstr "Pancadas de chuva fracas"
+
+msgctxt "#30119"
+msgid "Showers"
+msgstr "Pancadas de chuva"
+
+msgctxt "#30120"
+msgid "Heavy showers"
+msgstr "Pancadas de chuva fortes"
+
+msgctxt "#30121"
+msgid "Snow showers"
+msgstr "Pancadas de neve"
+
+msgctxt "#30122"
+msgid "Heavy snow showers"
+msgstr "Pancadas de neve fortes"
+
+msgctxt "#30123"
+msgid "Thunderstorm"
+msgstr "Trovoadas"
+
+msgctxt "#30124"
+msgid "Thunderstorm with hail"
+msgstr "Trovoadas com granizo"
+
+msgctxt "#30125"
+msgid "Thunderstorm with heavy hail"
+msgstr "Trovoadas com granizo forte"
+
+msgctxt "#30140"
+msgid "Low"
+msgstr "Baixo"
+
+msgctxt "#30141"
+msgid "Moderate"
+msgstr "Moderado"
+
+msgctxt "#30142"
+msgid "High"
+msgstr "Alto"
+
+msgctxt "#30143"
+msgid "Very high"
+msgstr "Muito alto"
+
+msgctxt "#30144"
+msgid "Extreme"
+msgstr "Extremo"

@@ -29,7 +29,6 @@ LINE = "FF2C2D33"
 STRINGS = {
     31000: ("TV", "TV"),
     31001: ("Movies", "Filmes"),
-    31002: ("Series", "Séries"),
     31003: ("Add-ons", "Add-ons"),
     31004: ("Settings", "Configurações"),
     31005: ("Power", "Energia"),
@@ -48,6 +47,8 @@ STRINGS = {
     31048: ("Install from ZIP", "Instalar ZIP"),
     31049: ("Check for updates", "Verificar atualizações"),
     31050: ("Speed", "Velocidade"),
+    31051: ("AI", "IA"),
+    31060: ("Weather", "Clima"),
 }
 
 
@@ -325,13 +326,21 @@ def fonts():
 
 # Home -------------------------------------------------------------------------------------------------------------------
 
+# Weather shows the temperature and the sky of now, which the service of Easy Weather keeps in properties of the home
+# screen: EasyWeather.Temperature, as 28°, and EasyWeather.Icon, which names one of the icons weather-<name>.png copied
+# from Easy Weather. Without them, as before Easy Weather is installed, the tile shows its name and weather.png.
+WEATHER_LABEL = "$LOCALIZE[31060]$INFO[Window(Home).Property(EasyWeather.Temperature),  ·  ]"
+WEATHER_ICON = "special://skin/media/weather$INFO[Window(Home).Property(EasyWeather.Icon),-].png"
+# The icons of Easy Weather, as ICONS in script.easy.weather/resources/lib/weather.py.
+WEATHER_ICONS = ("clear-day", "clear-night", "partly-day", "partly-night", "cloudy", "fog", "drizzle", "rain", "sleet", "snow",
+                 "storm")
 HOME_ITEMS = [
-    # label, icon, action, and the add-on it needs
+    # label, icon, action, and the add-on it needs. A label is a string of the skin, or a ready label.
     (31000, "tv.png", "RunAddon(script.m3u.channels)", "System.HasAddon(script.m3u.channels)"),
     (31001, "film.png", "RunAddon(script.m3u.movies)", "System.HasAddon(script.m3u.movies)"),
-    (31002, "series.png", "RunScript(script.m3u.movies,series)", "System.HasAddon(script.m3u.movies)"),
     (31018, "video.png", "ActivateWindow(Videos,sources://video/,return)", None),
     (31019, "audio.png", "RunAddon(script.easy.music)", "System.HasAddon(script.easy.music)"),
+    (WEATHER_LABEL, WEATHER_ICON, "RunAddon(script.easy.weather)", "System.HasAddon(script.easy.weather)"),
 ]
 # The smaller row under the tiles.
 SHORTCUTS = [
@@ -370,7 +379,8 @@ def home_items(entries):
                        % (condition, action, condition, addon_id))
         else:
             onclick = "<onclick>%s</onclick>" % action
-        items.append("<item>\n  <label>$LOCALIZE[%d]</label>\n  <icon>%s</icon>\n%s\n</item>" % (label_id, icon, indent(onclick, 2)))
+        label_text = label_id if isinstance(label_id, str) else "$LOCALIZE[%d]" % label_id
+        items.append("<item>\n  <label>%s</label>\n  <icon>%s</icon>\n%s\n</item>" % (label_text, icon, indent(onclick, 2)))
     return "\n".join(items)
 
 
@@ -430,7 +440,7 @@ def home():
                    + round_button(9101, 1712, 44, "gear.png", "ActivateWindow(settings)", nav={"down": 9000, "left": 9102, "right": 9100})
                    + round_button(9100, 1808, 44, "power.png", "ActivateWindow(%d)" % POWER_WINDOW,
                                   nav={"down": 9000, "left": 9101, "right": "noop"}))
-    return window("Home screen: TV, Movies and Series open the Easy add-ons directly.", [
+    return window("Home screen: TV, Movies, Music and Weather open the Easy add-ons directly.", [
         image(0, 0, 1920, 1080, "white.png", BG),
         image(0, 0, 1920, 1080, "fanart.jpg", "40FFFFFF"),
         image(0, 0, 1920, 1080, "shade.png", "E60E0F11"),
@@ -713,9 +723,16 @@ def settings_menu():
                ("$LOCALIZE[31032]", "settings-info.png", "ActivateWindow(systeminfo)", None),
                ("$LOCALIZE[13200]", "settings-profiles.png", "ActivateWindow(Profiles)", None),
                ("$LOCALIZE[14111]", "settings-events.png", "ActivateWindow(eventlog)", "!System.HasAddon(service.libreelec.settings)"),
-               ("LibreELEC", "settings-system.png", "RunAddon(service.libreelec.settings)", "System.AddonIsEnabled(service.libreelec.settings)")]
-    items = "\n".join("<item>\n  <label>%s</label>\n  <icon>%s</icon>\n  <onclick>%s</onclick>%s\n</item>"
-                      % (text, icon, action, "\n  <visible>%s</visible>" % condition if condition else "")
+               ("LibreELEC", "settings-system.png", "RunAddon(service.libreelec.settings)", "System.AddonIsEnabled(service.libreelec.settings)"),
+               # Easy AI lets an AI assistant, as Claude or ChatGPT, control the device. Always shown, last: it opens Easy
+               # AI, or offers to install it.
+               ("$LOCALIZE[31051]", "settings-ai.png", [("System.HasAddon(script.easy.ai)", "RunAddon(script.easy.ai)"),
+                                                        ("!System.HasAddon(script.easy.ai)", "InstallAddon(script.easy.ai)")], None)]
+    # An action is one onclick, or a list of (condition, action) of which Kodi runs those whose condition is true.
+    onclicks = lambda action: ("<onclick>%s</onclick>" % action if isinstance(action, str) else
+                               "\n  ".join('<onclick condition="%s">%s</onclick>' % pair for pair in action))
+    items = "\n".join("<item>\n  <label>%s</label>\n  <icon>%s</icon>\n  %s%s\n</item>"
+                      % (text, icon, onclicks(action), "\n  <visible>%s</visible>" % condition if condition else "")
                       for text, icon, action, condition in entries)
     tile, gap, columns = 240, 24, 6
     width = columns * (tile + gap)
@@ -1512,30 +1529,46 @@ def save(alpha, width, height, name):
     out.save(os.path.join(MEDIA, name))
 
 
+def star(draw, cx, cy, radius, fullness=1.6, steps=24):
+    """A four-pointed star with curved sides, as in tools/generate_easy_ai_art.py. Each side is an arc of a circle
+    centered beyond the corner of the square of the star, so the tips are sharp; the larger fullness, the fuller."""
+    points = []
+    tips = [(1, 0), (0, 1), (-1, 0), (0, -1)]
+    for index, (ax, ay) in enumerate(tips):
+        bx, by = tips[(index + 1) % 4]
+        ox, oy = cx + (ax + bx) * fullness * radius, cy + (ay + by) * fullness * radius
+        arc = math.hypot(radius - fullness * radius, fullness * radius)
+        start = math.atan2(cy + ay * radius - oy, cx + ax * radius - ox)
+        end = math.atan2(cy + by * radius - oy, cx + bx * radius - ox)
+        if end - start > math.pi:
+            end -= 2 * math.pi
+        elif start - end > math.pi:
+            end += 2 * math.pi
+        for step in range(steps + 1):
+            angle = start + (end - start) * step / steps
+            points.append((ox + arc * math.cos(angle), oy + arc * math.sin(angle)))
+    draw.polygon(points, fill=255)
+
+
 def media():
     os.makedirs(MEDIA, exist_ok=True)
     channels = os.path.join(ROOT, "script.m3u.channels", "resources", "skins", "default", "media")
     movies = os.path.join(ROOT, "script.m3u.movies", "resources", "skins", "default", "media")
     speed = os.path.join(ROOT, "script.easy.speed", "resources", "skins", "default", "media")
     connect = os.path.join(ROOT, "script.easy.connect", "resources", "skins", "default", "media")
+    weather = os.path.join(ROOT, "script.easy.weather", "resources", "skins", "default", "media")
     for folder, names in ((channels, ["white.png", "panel.png", "tv.png", "gear.png", "check.png", "search.png"]),
                           (movies, ["circle.png", "film.png", "puzzle.png", "audio.png", "shade.png", "back10.png", "forward10.png",
                                     "pause.png", "player_play.png"]),
                           (speed, ["speed.png"]),
                           (connect, ["wifi-0.png", "wifi-1.png", "wifi-2.png", "wifi-3.png", "wifi-off.png", "cable.png"]),
-                          (os.path.join(ROOT, "script.easy.bluetooth", "resources", "skins", "default", "media"), ["bluetooth.png", "bluetooth-off.png", "bluetooth-connected.png"])):
+                          (os.path.join(ROOT, "script.easy.bluetooth", "resources", "skins", "default", "media"), ["bluetooth.png", "bluetooth-off.png", "bluetooth-connected.png"]),
+                          (weather, ["weather.png"] + ["weather-%s.png" % name for name in WEATHER_ICONS])):
         for name in names:
             shutil.copy2(os.path.join(folder, name), os.path.join(MEDIA, name))
     shutil.copy2(os.path.join(ROOT, "repository.monteiromedia", "resources", "icon.png"), os.path.join(MEDIA, "logo.png"))
     shutil.copy2(os.path.join(ROOT, "repository.monteiromedia", "resources", "fanart.jpg"), os.path.join(MEDIA, "fanart.jpg"))
     p = lambda value: value * K
-    # Series: three stacked cards.
-    alpha, draw = canvas(128, 128)
-    draw.rounded_rectangle((p(34), p(18), p(94), p(26)), radius=p(4), fill=255)
-    draw.rounded_rectangle((p(24), p(32), p(104), p(40)), radius=p(4), fill=255)
-    draw.rounded_rectangle((p(14), p(46), p(114), p(110)), radius=p(12), fill=255)
-    draw.polygon([(p(54), p(62)), (p(54), p(94)), (p(80), p(78))], fill=0)
-    save(alpha, 128, 128, "series.png")
     # Videos: a film strip with a play mark.
     alpha, draw = canvas(128, 128)
     draw.rounded_rectangle((p(8), p(20), p(120), p(108)), radius=p(14), fill=255)
@@ -1643,6 +1676,10 @@ def media():
         draw.rounded_rectangle((p(x - 4), p(14), p(x + 4), p(114)), radius=p(4), fill=255)
         draw.ellipse((p(x - 16), p(knob - 16), p(x + 16), p(knob + 16)), fill=255)
     save(alpha, 128, 128, "settings-system.png")
+    alpha, draw = canvas(128, 128)  # AI: the sparkles of Easy AI, one large four-pointed star and two small ones
+    for cx, cy, radius in ((52, 72, 50), (102, 24, 20), (104, 100, 12)):
+        star(draw, p(cx), p(cy), p(radius))
+    save(alpha, 128, 128, "settings-ai.png")
     # Stop: a rounded square.
     alpha, draw = canvas(128, 128)
     draw.rounded_rectangle((p(30), p(30), p(98), p(98)), radius=p(12), fill=255)

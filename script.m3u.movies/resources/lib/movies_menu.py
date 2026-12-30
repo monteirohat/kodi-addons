@@ -4,6 +4,9 @@ It also runs the torrent engine: unfinished downloads resume when Kodi starts, a
 drive of a download folder goes away, the downloads there wait for it, and go on when it returns. It keeps the files
 picked from torrents, as episodes of a season pack, downloading alone once their metadata arrives. And it downloads the
 direct links of the catalog, so they go on after Easy Movie closes.
+
+While Easy Channel is open, the torrents pause, since their many connections can leave a live channel waiting for its
+video on a home router. They go on when it closes.
 """
 
 import os
@@ -34,6 +37,8 @@ MENU_SECONDS = 3
 # of them.
 CHECK_SECONDS = 5
 PICKS_EVERY = 3
+# Easy Channel sets this property of the home window to "open" while it is on screen. See its tv_menu.py.
+TV_PROPERTY = "script.m3u.channels.running"
 
 
 class Monitor(xbmc.Monitor):
@@ -66,6 +71,18 @@ def stop_downloads():
     downloads_engine().stop()
 
 
+def tv_open():
+    """Whether Easy Channel is on screen."""
+    return xbmcgui.Window(10000).getProperty(TV_PROPERTY) == "open"
+
+
+def pause_for_tv(engine, pause):
+    """Hold all of the torrents while Easy Channel is open, and let them go on when it closes. The engine is asked
+    each time, so one started meanwhile is held too, and one left held, as by a service that was restarted, goes on."""
+    if engine.all_paused() != pause:
+        engine.pause_all(pause)
+
+
 def downloads():
     """Run the torrent engine along with Kodi.
 
@@ -85,6 +102,7 @@ def downloads():
     told = None
     checks = 0
     while not monitor.abortRequested():
+        watching_tv = tv_open()
         try:
             running = engine.running()
             if running:
@@ -121,13 +139,19 @@ def downloads():
                         if (told or set(ready) - stuck) and not engine.held():
                             notify(addon, 30390)
                         told = None
+            if running:
+                pause_for_tv(engine, watching_tv)
             if running and checks % PICKS_EVERY == 0:
                 apply_picks(engine, picks_path)
         except Exception as error:
             xbmc.log("Easy Movie: downloads check failed: %s" % error, xbmc.LOGWARNING)
         checks += 1
-        if monitor.waitForAbort(CHECK_SECONDS):
-            break
+        # Easy Channel opening or closing is acted on within a second, not at the next check.
+        waited = 0
+        while waited < CHECK_SECONDS and tv_open() == watching_tv:
+            if monitor.waitForAbort(1):
+                return
+            waited += 1
 
 
 def apply_picks(engine, path):

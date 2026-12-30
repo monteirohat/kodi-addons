@@ -1,0 +1,213 @@
+# Easy AI language file
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: pt_BR\n"
+
+msgctxt "#30000"
+msgid "Easy AI"
+msgstr "Easy AI"
+
+msgctxt "#30001"
+msgid "Status"
+msgstr "Estado"
+
+msgctxt "#30002"
+msgid "Tools"
+msgstr "Ferramentas"
+
+msgctxt "#30003"
+msgid "Activity"
+msgstr "Atividade"
+
+msgctxt "#30004"
+msgid "How to connect"
+msgstr "Como conectar"
+
+msgctxt "#30005"
+msgid "Assistant"
+msgstr "Assistente"
+
+msgctxt "#30010"
+msgid "On"
+msgstr "Ligado"
+
+msgctxt "#30011"
+msgid "Off"
+msgstr "Desligado"
+
+msgctxt "#30012"
+msgid "Starting…"
+msgstr "Iniciando…"
+
+msgctxt "#30013"
+msgid "Could not start"
+msgstr "Não iniciou"
+
+msgctxt "#30014"
+msgid "Port {0}"
+msgstr "Porta {0}"
+
+msgctxt "#30015"
+msgid "An AI assistant on your network can control this device"
+msgstr "Um assistente de IA da sua rede pode controlar este aparelho"
+
+msgctxt "#30016"
+msgid "Turn it on to let an AI assistant control this device"
+msgstr "Ligue para deixar um assistente de IA controlar este aparelho"
+
+msgctxt "#30017"
+msgid "Turn on"
+msgstr "Ligar"
+
+msgctxt "#30018"
+msgid "Turn off"
+msgstr "Desligar"
+
+msgctxt "#30020"
+msgid "State"
+msgstr "Situação"
+
+msgctxt "#30021"
+msgid "Address on the network"
+msgstr "Endereço na rede"
+
+msgctxt "#30022"
+msgid "Private address"
+msgstr "Endereço privado"
+
+msgctxt "#30024"
+msgid "Port"
+msgstr "Porta"
+
+msgctxt "#30026"
+msgid "Last call"
+msgstr "Última chamada"
+
+msgctxt "#30027"
+msgid "{0} of Kodi, {1} of add-ons"
+msgstr "{0} do Kodi, {1} de add-ons"
+
+msgctxt "#30028"
+msgid "No network address yet"
+msgstr "Ainda sem endereço na rede"
+
+msgctxt "#30029"
+msgid "Made when it is turned on"
+msgstr "Criado quando for ligado"
+
+msgctxt "#30030"
+msgid "Show key"
+msgstr "Mostrar chave"
+
+msgctxt "#30031"
+msgid "Hide key"
+msgstr "Esconder chave"
+
+msgctxt "#30032"
+msgid "New key"
+msgstr "Nova chave"
+
+msgctxt "#30033"
+msgid "Change port"
+msgstr "Mudar porta"
+
+msgctxt "#30034"
+msgid "Make a new key? The assistants connected now stop working until they get the new private address."
+msgstr "Criar uma nova chave? Os assistentes conectados agora param de funcionar até receberem o novo endereço privado."
+
+msgctxt "#30035"
+msgid "New key made"
+msgstr "Nova chave criada"
+
+msgctxt "#30036"
+msgid "Port, from 1024 to 65535"
+msgstr "Porta, de 1024 a 65535"
+
+msgctxt "#30037"
+msgid "Choose a port from 1024 to 65535."
+msgstr "Escolha uma porta de 1024 a 65535."
+
+msgctxt "#30038"
+msgid "None yet"
+msgstr "Nenhuma ainda"
+
+msgctxt "#30039"
+msgid "Reason"
+msgstr "Motivo"
+
+msgctxt "#30040"
+msgid "Tools of other add-ons: on"
+msgstr "Ferramentas de outros add-ons: ligadas"
+
+msgctxt "#30041"
+msgid "Tools of other add-ons: off"
+msgstr "Ferramentas de outros add-ons: desligadas"
+
+msgctxt "#30042"
+msgid "{0} tools the assistant can use"
+msgstr "{0} ferramentas que o assistente pode usar"
+
+msgctxt "#30050"
+msgid "No calls yet. They show here when an assistant uses a tool."
+msgstr "Nenhuma chamada ainda. Elas aparecem aqui quando um assistente usa uma ferramenta."
+
+msgctxt "#30051"
+msgid "Done"
+msgstr "Feita"
+
+msgctxt "#30052"
+msgid "Failed"
+msgstr "Falhou"
+
+msgctxt "#30053"
+msgid "Refused"
+msgstr "Recusada"
+
+msgctxt "#30055"
+msgid "The last calls of the assistant, the latest first"
+msgstr "As últimas chamadas do assistente, a mais recente primeiro"
+
+msgctxt "#30060"
+msgid "[B]Claude Code, on a computer of this network[/B][CR]Turn Easy AI on, choose Show key in Status and run in a terminal:[CR]claude mcp add --transport http kodi <private address>[CR][CR][B]Claude Desktop[/B][CR]In Settings, Developer, Edit config, add a server whose command is:[CR]npx -y mcp-remote <private address> --allow-http[CR][CR][B]ChatGPT and claude.ai[/B][CR]They run on the internet and only reach addresses of the internet, with HTTPS. That needs a tunnel to this device, which Easy AI does not set up: anyone with the private address could then control it.[CR][CR]The address on this network is {0}. An assistant that uses it, without the key, must send the key in the header Authorization: Bearer <key>."
+msgstr "[B]Claude Code, em um computador desta rede[/B][CR]Ligue o Easy AI, escolha Mostrar chave em Estado e rode em um terminal:[CR]claude mcp add --transport http kodi <endereço privado>[CR][CR][B]Claude Desktop[/B][CR]Em Settings, Developer, Edit config, adicione um servidor cujo comando é:[CR]npx -y mcp-remote <endereço privado> --allow-http[CR][CR][B]ChatGPT e claude.ai[/B][CR]Eles rodam na internet e só alcançam endereços da internet, com HTTPS. Isso precisa de um túnel até este aparelho, que o Easy AI não cria: qualquer um com o endereço privado poderia controlá-lo.[CR][CR]O endereço nesta rede é {0}. Um assistente que use esse endereço, sem a chave, precisa mandar a chave no cabeçalho Authorization: Bearer <chave>."
+
+msgctxt "#30061"
+msgid "Connect Claude or ChatGPT to this device"
+msgstr "Conecte o Claude ou o ChatGPT a este aparelho"
+
+msgctxt "#30100"
+msgid "Assistant"
+msgstr "Assistente"
+
+msgctxt "#30101"
+msgid "Let an AI assistant control this device"
+msgstr "Deixar um assistente de IA controlar este aparelho"
+
+msgctxt "#30102"
+msgid "Port"
+msgstr "Porta"
+
+msgctxt "#30103"
+msgid "Secret key (clear it to make a new one)"
+msgstr "Chave secreta (apague para criar uma nova)"
+
+msgctxt "#30104"
+msgid "Address for the assistant"
+msgstr "Endereço para o assistente"
+
+msgctxt "#30105"
+msgid "Offer the tools of other add-ons, as Easy Movie and Easy Channel"
+msgstr "Oferecer as ferramentas de outros add-ons, como o Easy Movie e o Easy Channel"
+
+msgctxt "#30200"
+msgid "Assistant server on, port {0}"
+msgstr "Servidor do assistente ligado, porta {0}"
+
+msgctxt "#30201"
+msgid "The assistant server could not start: port {0} is in use. Choose another port in Easy AI."
+msgstr "O servidor do assistente não iniciou: a porta {0} está em uso. Escolha outra porta no Easy AI."
+
+msgctxt "#30202"
+msgid "The assistant server could not start: {0}"
+msgstr "O servidor do assistente não iniciou: {0}"

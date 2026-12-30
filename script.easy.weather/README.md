@@ -1,0 +1,71 @@
+# Easy Weather
+
+Easy Weather shows the weather in the design of Easy Channel, Easy Movie and the Monteiro skin, from [Open-Meteo](https://open-meteo.com), which is free and needs no account or key. The weather now stays on the left, and today, the next days and the location each have a section on the right.
+
+![Easy Weather](resources/screenshots/screenshot-01.jpg)
+
+## Features
+
+- **The weather now**, on the left: the place, the sky, the temperature, the highest and lowest of the day and the temperature it feels like, with the time of the last update.
+- **Today**: the next 24 hours, each with its hour, sky, temperature and chance of rain, and the details of the day: humidity, wind and where it comes from, the chance and the amount of rain, the UV index, the sunrise and the sunset.
+- **Next days**: the forecast of the week, a day on each row with its sky, chance of rain, wind and highest and lowest temperatures.
+- **Location**: the place of the forecast and where it comes from, **Search for a city**, **Use the location of Kodi** and **Update now**.
+- The forecast updates by itself every 30 minutes. When it cannot, as when the internet is down, the last forecast stays on the screen and says from when it is, and Easy Weather tries again after 20 seconds, then after longer and longer waits, up to 10 minutes. The weather of the hour then comes from that forecast.
+- The temperature, the wind and the rain are in the units of the regional settings of Kodi: Celsius or Fahrenheit, and km/h, m/s, mph or knots.
+- The hours are the hours of the place of the forecast.
+- Interface in English and Brazilian Portuguese.
+
+![The next days](resources/screenshots/screenshot-02.jpg)
+
+## The location
+
+Easy Weather shows the weather of:
+
+1. The city chosen in **Location > Search for a city**, when there is one. The search takes the name of a city, as `Curitiba`; `Paris, France` keeps the places whose state or country has `France`.
+2. Otherwise, the location of the weather of Kodi: the location Kodi shows in **Settings > Services > Weather**, with its coordinates, from the settings of its weather add-on. Easy Weather reads the add-ons that keep their locations as [Open-Meteo](https://github.com/OpenHT/weather.openmeteo) does, with the coordinates of each location.
+3. Without either, Easy Weather opens on **Location** and asks for a city.
+
+**Use the location of Kodi** forgets the chosen city and follows the weather of Kodi again.
+
+## Using Easy Weather
+
+| Key | On the sections | On the right |
+| --- | --- | --- |
+| **Up / Down** | Move between Today, Next days and Location. | Move between days, or between the buttons of Location. |
+| **Left / Right** | **Right** moves to the section. | Move between the hours of Today. **Left** from the first one returns to the sections. |
+| **OK** | Move to the section. | Press a button of Location. |
+| **Back** | Close Easy Weather. | Return to the sections. |
+
+## With the Monteiro skin
+
+**Weather**, after **Music** on the home screen of the Monteiro skin, opens Easy Weather, or offers to install it. While Easy Weather is installed, a service keeps the weather of the home screen up to date: the temperature next to the name of the tile, and the sky of now as its icon. With the Monteiro skin, the temperature of the window shows in a larger font.
+
+The service sets these properties of the home window, which other skins can show too:
+
+| Property | Example |
+| --- | --- |
+| `Window(Home).Property(EasyWeather.Temperature)` | `28°` |
+| `Window(Home).Property(EasyWeather.Condition)` | `Partly cloudy` |
+| `Window(Home).Property(EasyWeather.Icon)` | `partly-day`, for the image `weather-partly-day.png` of the media of Easy Weather |
+| `Window(Home).Property(EasyWeather.Location)` | `São Paulo` |
+| `Window(Home).Property(EasyWeather.High)`, `EasyWeather.Low` | `31°`, `22°` |
+
+## Development
+
+| Path | Purpose |
+| --- | --- |
+| `default.py` | Opens the main window. |
+| `service.py` | Fetches the forecast every 30 minutes, tries again when it fails, and keeps the weather of the home screen. |
+| `resources/lib/gui.py` | Main window, sections, search for a city, and the worker that updates the forecast while the window shows. |
+| `resources/lib/kodi.py` | What the window and the service share in Kodi: the strings, the units and formats of the regional settings, the location of the weather of Kodi, and the properties of the home screen. |
+| `resources/lib/weather.py` | Open-Meteo: the forecast, the search for places, the retries, and what Easy Weather shows of an answer. It does not import Kodi modules: `python3 resources/lib/weather.py "São Paulo"` prints the forecast of a city. |
+| `resources/lib/store.py` | The files of the profile folder: the chosen city, `place.json`, and the last forecast, `forecast.json`. |
+| `resources/skins/default/` | Window layout and icons. |
+
+The forecast comes from the [forecast API](https://open-meteo.com/en/docs) of Open-Meteo, with `timezone=auto`, so its hours are the hours of the place, and the search from its [geocoding API](https://open-meteo.com/en/docs/geocoding-api). A request that fails is asked again after 2 and 5 seconds, as the DNS of a device that downloads a lot fails now and then for a few seconds. The weather data of Open-Meteo is under the [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) license; Easy Weather credits it under the time of the last update and in **Location**.
+
+The window layout is generated by `tools/generate_easy_weather_skin.py`, with the palette and parts of the Easy Channel generator. The icon, fanart, header symbol and the icons are drawn by `tools/generate_easy_weather_art.py`, which needs Pillow and the [Inter](https://rsms.me/inter/) font. The icons of the weather are also copied to the Monteiro skin by its generator. The screenshots show a forecast of São Paulo.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

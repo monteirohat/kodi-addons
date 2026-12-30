@@ -150,6 +150,8 @@ class MainWindow(xbmcgui.WindowXML):
         self.watcher = Watcher(self.on_failure, self.on_started)
         # TV player window while it is open.
         self.player = None
+        # A channel to play once the lists are loaded, by its id, as the AI assistant asks. See run.
+        self.start_channel = None
 
     def onInit(self):
         # Also called when returning from full screen video. Keep the current state then.
@@ -169,6 +171,8 @@ class MainWindow(xbmcgui.WindowXML):
         if not storage.get_lists():
             self.open_manager()
         self.setFocusId(GROUPS)
+        if self.start_channel:
+            self.play_start_channel()
 
     # Data
 
@@ -214,6 +218,20 @@ class MainWindow(xbmcgui.WindowXML):
         self.group_list.selectItem(index)
         with self.show_lock:
             self.show_group(index, max(position, 0))
+
+    def play_start_channel(self):
+        """Open the TV player on the channel asked for when Easy Channel opened, among all channels, so Up and Down go
+        through them."""
+        channel_id, self.start_channel = self.start_channel, None
+        all_channels = 1
+        with self.show_lock:
+            self.group_list.selectItem(all_channels)
+            self.show_group(all_channels)
+        entry = next((entry for entry in self.entries if entry["channel"]["id"] == channel_id), None)
+        if entry is not None:
+            self.focus_channels()
+            self.channel_list.selectItem(self.entries.index(entry))
+            self.play(entry)
 
     def favorite_entries(self):
         by_id = {}
@@ -869,12 +887,15 @@ class RepoManager(xbmcgui.WindowXMLDialog):
             self.on_change()
 
 
-def run():
+def run(arguments=()):
+    """Open Easy Channel. The arguments "play" and the id of a channel open it playing that channel."""
     # Tells the TV menu service that Easy Channel is already on screen.
     home = xbmcgui.Window(10000)
     home.setProperty(tv_menu.RUNNING_PROPERTY, "open")
     try:
         window = MainWindow("script-m3u-channels-main.xml", PATH, "default", "1080i")
+        if len(arguments) >= 2 and arguments[0] == "play":
+            window.start_channel = arguments[1]
         window.doModal()
         del window
     finally:

@@ -241,11 +241,30 @@ The download icon at the end of the toolbar opens **Downloads**, the manager of 
 
 Downloads keep going after the screen is closed, while Kodi runs. When Kodi starts, unfinished downloads resume. Add the download folder as a video folder to see what you downloaded in the catalog.
 
+While [Easy Channel](../script.m3u.channels/README.md) is open, the torrents pause, and they go on by themselves within a few seconds of closing it. The many connections of a torrent can leave a live channel waiting for its video on a home router. A download you paused yourself stays paused, and the direct links keep downloading.
+
 Torrent downloads also upload to other people while they run. The upload speed is limited in the settings. You are responsible for what you download.
 
 ### Torrent engine
 
 Easy Movie downloads with [Torrest](https://github.com/i96751414/torrest-cpp) 0.0.8, a torrent engine built on libtorrent with a REST API, released under the MIT license. Its executables for Linux (arm64, armv7, x64, x86), Android (arm64, arm, x64, x86), Windows (x64, x86) and macOS (x64, which Apple silicon Macs run with Rosetta) are in `resources/bin`, with its license and their SHA-256 checksums. Easy Movie copies the one of the device into its data folder, starts it as a separate process on port 61235 when **Downloads** opens or when Kodi starts with unfinished downloads, and stops it when Kodi quits. A failure of the engine does not stop Kodi. Torrest creates the folder of a download again when it is gone, so before it starts, the downloads whose folder is gone are moved aside to `held` in its data folder, and Easy Movie checks the folders every 5 seconds while it runs. They come back when their folder does.
+
+## AI assistant
+
+With [Easy AI](../script.easy.ai/README.md) turned on, an AI assistant such as Claude or ChatGPT can use Easy Movie when you ask it to:
+
+| Tool | What it does |
+| --- | --- |
+| `movies_downloads` | Lists the downloads as **Downloads** shows them, with their state and progress, and the free space of the folder. |
+| `movies_search` | Searches your lists and folders, and the catalog of Cinemeta. |
+| `movies_details` | The details of a movie or series, with its episodes, how far each was watched and which are on the device. |
+| `movies_sources` | Asks your addons for the sources of a movie or of one episode. |
+| `movies_download` | Downloads a source, or a magnet link, into the download folder, as **Downloads** does. |
+| `movies_pause_download` | Pauses or resumes a download. |
+| `movies_remove_download` | Takes a download off the list, keeping its files. One that has not finished stops, so the assistant asks you first. |
+| `movies_play` | Plays a movie or an episode where it stopped, the next episode of a series, or a direct link of the sources, with the progress, subtitles and controls of Easy Movie. |
+
+The assistant gets names, short ids and the names of the addons, never the addresses of your lists, addons or sources, which may hold passwords. It cannot delete files, and it does not take a direct link off the list before its end, since that discards what was downloaded. It uses the download folder chosen in **Downloads**: choose one there first. The tools are declared in `resources/mcp.json`, and answered by `resources/lib/assistant.py`.
 
 ## Managing lists
 
@@ -318,6 +337,7 @@ Easy Movie stores its data in Kodi's add-on data folder, `userdata/addon_data/sc
 | `watchlist.json` | Catalog titles added to **Favorites**. |
 | `picks.json` | The files chosen from torrents of season packs, by torrent. |
 | `addons.json` | Stremio addons added in **Addons**, with their addresses and manifests. |
+| `assistant-sources.json` | The sources listed for the AI assistant in the last hours, so it can download or play one of them. |
 | `torrest/` | The torrent engine, its settings, log and saved downloads. |
 | `subtitles/` | Subtitles downloaded from OpenSubtitles for the movie playing. |
 | `repositories.json` | GitHub repositories, once the suggested one is changed. |
@@ -346,9 +366,11 @@ Easy Movie shares its design and most of its code with Easy Channel. Each add-on
 
 | Path | Purpose |
 | --- | --- |
-| `default.py` | Opens the main window. |
+| `default.py` | Opens the main window, or answers the AI assistant of Easy AI when called with `mcp`. |
 | `service.py` | Background service for the Movies and TV shows menus, the torrent engine, the files chosen from packs and the direct links. |
 | `resources/lib/gui.py` | Main window with the groups of the lists and the catalogs, movie and series details, the details of catalog titles, sources, addons, downloads, list manager and repository manager. |
+| `resources/lib/downloads.py` | Adding, pausing, resuming and removing downloads, shared by **Downloads** and the AI assistant. |
+| `resources/lib/assistant.py` | The tools of the AI assistant of Easy AI, declared in `resources/mcp.json`. |
 | `resources/lib/series.py` | Episode recognition and grouping into series. |
 | `resources/lib/folders.py` | Video folders: finds the videos and describes them as an M3U list. |
 | `resources/lib/cinemeta.py` | Cinemeta catalogs, search, details and episodes. |

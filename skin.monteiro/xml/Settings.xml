@@ -173,6 +173,12 @@
           <onclick>RunAddon(service.libreelec.settings)</onclick>
           <visible>System.AddonIsEnabled(service.libreelec.settings)</visible>
         </item>
+        <item>
+          <label>$LOCALIZE[31051]</label>
+          <icon>settings-ai.png</icon>
+          <onclick condition="System.HasAddon(script.easy.ai)">RunAddon(script.easy.ai)</onclick>
+          <onclick condition="!System.HasAddon(script.easy.ai)">InstallAddon(script.easy.ai)</onclick>
+        </item>
       </content>
     </control>
   </controls>

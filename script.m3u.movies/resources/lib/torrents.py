@@ -479,6 +479,15 @@ class Engine:
     def resume(self, info_hash):
         self.request("PUT", "/torrents/%s/resume" % info_hash)
 
+    def all_paused(self):
+        """Whether Torrest holds all of its downloads at once, as pause_all leaves it."""
+        return bool((self.request("GET", "/status") or {}).get("is_paused"))
+
+    def pause_all(self, pause):
+        """Hold all of the downloads at once, closing their connections, or let them go on. A download that was
+        paused by itself stays paused when the others go on."""
+        self.request("PUT", "/pause" if pause else "/resume")
+
     def remove(self, info_hash, delete_files):
         self.request("DELETE", "/torrents/%s" % info_hash, {"delete": "true" if delete_files else "false"})
 

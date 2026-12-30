@@ -95,6 +95,17 @@ The original M3U is never changed. Removed channels are recorded by stream addre
 
 Groups are taken from `group-title`. Channels without a group, or with a placeholder such as `Undefined`, are listed together under **Other** at the end of the groups.
 
+## AI assistant
+
+With [Easy AI](../script.easy.ai/README.md) turned on, an AI assistant such as Claude or ChatGPT can use Easy Channel when you ask it to:
+
+| Tool | What it does |
+| --- | --- |
+| `channels_list` | Lists the channels of your lists, with their groups and favorites, or the channels whose name holds a word. |
+| `channels_play` | Plays a channel by its name. When several channels match, the assistant asks which one. When Easy Channel is closed, it opens in the TV player on that channel, where Up and Down change channel; when it is open, Kodi plays the channel in its own full screen player. |
+
+The assistant gets the names of the channels, groups and lists, never their addresses, which may hold passwords. The tools are declared in `resources/mcp.json`, and answered by `resources/lib/assistant.py`.
+
 ## Managing lists
 
 The list manager opens over the channel screen, and the groups behind it are reloaded after every change.
@@ -173,8 +184,9 @@ Easy Channel does not provide any content. It plays the lists you add, and you a
 
 | Path | Purpose |
 | --- | --- |
-| `default.py` | Opens the main window. |
+| `default.py` | Opens the main window, or answers the AI assistant of Easy AI when called with `mcp`. |
 | `service.py` | Background service for the TV menu. |
+| `resources/lib/assistant.py` | The tools of the AI assistant of Easy AI, declared in `resources/mcp.json`. |
 | `resources/lib/gui.py` | Main window, list manager and repository manager. |
 | `resources/lib/watcher.py` | Playback and failure detection. |
 | `resources/lib/m3u.py` | M3U parsing and writing. |
