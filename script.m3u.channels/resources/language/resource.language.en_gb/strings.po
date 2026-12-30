@@ -425,3 +425,7 @@ msgstr ""
 msgctxt "#30117"
 msgid "This group cannot be changed"
 msgstr ""
+
+msgctxt "#30118"
+msgid "Recent"
+msgstr ""

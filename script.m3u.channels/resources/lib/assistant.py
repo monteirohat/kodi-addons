@@ -140,6 +140,9 @@ def play_here(entry):
         watcher.play_channel(entry)
     finally:
         watcher.shutdown()
+    # This watcher stops before the video starts, so the channel goes into Recent when it is asked for, as Easy Channel
+    # puts it there when it starts. Easy Channel shows it in Recent the next time it builds its groups.
+    storage.add_recent(entry["channel"]["id"])
 
 
 TOOLS = {

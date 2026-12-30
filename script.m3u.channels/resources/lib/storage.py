@@ -20,6 +20,9 @@ CACHE = os.path.join(PROFILE, "cache")
 LISTS_FILE = os.path.join(PROFILE, "lists.json")
 REMOVED_FILE = os.path.join(PROFILE, "removed.json")
 FAVORITES_FILE = os.path.join(PROFILE, "favorites.json")
+RECENTS_FILE = os.path.join(PROFILE, "recents.json")
+# Channels kept in the Recent group. Older ones leave it.
+RECENTS_LIMIT = 20
 GROUP_NAMES_FILE = os.path.join(PROFILE, "group_names.json")
 REPOS_FILE = os.path.join(PROFILE, "repositories.json")
 # Tags found only in the playlist of a single stream, not in a list of channels.
@@ -182,6 +185,18 @@ def toggle_favorite(channel_id):
         favorites.remove(channel_id)
     write_json(FAVORITES_FILE, favorites)
     return added
+
+
+def get_recents():
+    """Channel identities of the channels watched last, the latest first."""
+    return read_json(RECENTS_FILE, [])
+
+
+def add_recent(channel_id):
+    """Put a channel first among the channels watched last. A channel watched again moves there, and the oldest
+    ones above the limit are dropped."""
+    recents = [channel_id] + [other for other in get_recents() if other != channel_id]
+    write_json(RECENTS_FILE, recents[:RECENTS_LIMIT])
 
 
 def get_repos():

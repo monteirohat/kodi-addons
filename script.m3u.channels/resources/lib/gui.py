@@ -29,6 +29,9 @@ BAR_ACTIONS = (7, 11)
 # Buttons reached with Right on a channel row. An empty value means the row itself.
 ROW_ACTIONS = ["", "favorite", "remove"]
 TOOLBAR, GROUPS, CHANNELS, PREVIEW = 100, 200, 300, 500
+# Positions of the groups made by Easy Channel at the top of the group list, in the order reload builds them, and
+# of the first group of the lists, which come after them.
+RECENT, FAVORITES, ALL_CHANNELS, LIST_GROUPS = 0, 1, 2, 3
 PLAYER_KEYS, PLAYER_FAVORITE = 100, 101
 GROUP_TITLE, GROUP_COUNT, CHANNELS_EMPTY = 401, 402, 403
 MANAGER_LISTS, MANAGER_EMPTY = 100, 300
@@ -204,7 +207,8 @@ class MainWindow(xbmcgui.WindowXML):
             for name in shown_groups(entry["channel"], self.group_names):
                 groups.setdefault(name, []).append(entry)
         self.all_entries = entries
-        self.groups = [(text(30065), self.favorite_entries()), (text(30003), entries)]
+        # In the order of RECENT, FAVORITES and ALL_CHANNELS.
+        self.groups = [(text(30118), self.recent_entries()), (text(30065), self.favorite_entries()), (text(30003), entries)]
         self.groups += [(name, members) for name, members in groups.items() if name]
         if "" in groups:
             self.groups.append((text(30043), groups[""]))
@@ -214,7 +218,7 @@ class MainWindow(xbmcgui.WindowXML):
         if self.shown_name in names:
             index = names.index(self.shown_name)
         else:
-            index = 0 if self.groups[0][1] else 1
+            index = FAVORITES if self.groups[FAVORITES][1] else ALL_CHANNELS
         self.group_list.selectItem(index)
         with self.show_lock:
             self.show_group(index, max(position, 0))
@@ -223,21 +227,27 @@ class MainWindow(xbmcgui.WindowXML):
         """Open the TV player on the channel asked for when Easy Channel opened, among all channels, so Up and Down go
         through them."""
         channel_id, self.start_channel = self.start_channel, None
-        all_channels = 1
         with self.show_lock:
-            self.group_list.selectItem(all_channels)
-            self.show_group(all_channels)
+            self.group_list.selectItem(ALL_CHANNELS)
+            self.show_group(ALL_CHANNELS)
         entry = next((entry for entry in self.entries if entry["channel"]["id"] == channel_id), None)
         if entry is not None:
             self.focus_channels()
             self.channel_list.selectItem(self.entries.index(entry))
             self.play(entry)
 
-    def favorite_entries(self):
+    def entries_of(self, channel_ids):
+        """Channels with these identities, in their order. The ones in no list, or removed, are left out."""
         by_id = {}
         for entry in self.all_entries:
             by_id.setdefault(entry["channel"]["id"], entry)
-        return [by_id[channel_id] for channel_id in storage.get_favorites() if channel_id in by_id]
+        return [by_id[channel_id] for channel_id in channel_ids if channel_id in by_id]
+
+    def favorite_entries(self):
+        return self.entries_of(storage.get_favorites())
+
+    def recent_entries(self):
+        return self.entries_of(storage.get_recents())
 
     def show_group(self, index, position=0, stale=None):
         name, members = self.groups[index]
@@ -276,7 +286,7 @@ class MainWindow(xbmcgui.WindowXML):
         elif not storage.get_lists():
             self.getControl(CHANNELS_EMPTY).setLabel(text(30048))
         else:
-            self.getControl(CHANNELS_EMPTY).setLabel(text(30066 if entries is self.groups[0][1] else 30046))
+            self.getControl(CHANNELS_EMPTY).setLabel(text(30066 if entries is self.groups[FAVORITES][1] else 30046))
         return True
 
     def selected_entry(self):
@@ -410,14 +420,37 @@ class MainWindow(xbmcgui.WindowXML):
         self.player = player
         player.doModal()
         self.player = None
-        # Back on the list, the channel last watched is selected.
-        if entries is self.entries:
-            self.channel_list.selectItem(player.index)
+        # Back on the list, the channel last watched is selected. It is looked for, as Recent changed its order
+        # if it was the shown group.
+        watched = entries[player.index]
+        row = next((number for number, shown in enumerate(self.entries) if shown is watched), None)
+        if row is not None:
+            self.channel_list.selectItem(row)
         del player
 
     def on_started(self, entry):
+        """Called by the watcher when the video of a channel starts."""
         if self.player:
             self.player.on_started(entry)
+        try:
+            self.add_recent(entry)
+        except Exception as error:
+            # This runs on the thread of the watcher, which has to go on reporting the channels that fail.
+            xbmc.log("Easy Channel: Recent was not updated: %s" % error, xbmc.LOGWARNING)
+
+    def add_recent(self, entry):
+        """Put a channel at the top of Recent, and update the group on screen."""
+        storage.add_recent(entry["channel"]["id"])
+        with self.show_lock:
+            recent = self.recent_entries()
+            self.groups[RECENT] = (self.groups[RECENT][0], recent)
+            self.group_list.getListItem(RECENT).setLabel2(str(len(recent)))
+            # Another group on screen stays as it is. In Recent, the selected channel stays selected where it went.
+            if self.shown_index == RECENT:
+                selected = self.selected_entry()
+                position = next((number for number, shown in enumerate(recent) if shown is selected),
+                                self.channel_list.getSelectedPosition())
+                self.show_entries(self.groups[RECENT][0], recent, position)
 
     def on_failure(self, entry):
         """Called by the watcher when a channel did not play."""
@@ -440,10 +473,10 @@ class MainWindow(xbmcgui.WindowXML):
         added = storage.toggle_favorite(entry["channel"]["id"])
         notify(text(30068 if added else 30069))
         favorites = self.favorite_entries()
-        self.groups[0] = (self.groups[0][0], favorites)
-        self.group_list.getListItem(0).setLabel2(str(len(favorites)))
-        if self.shown_index == 0:
-            self.show_entries(self.groups[0][0], favorites, self.channel_list.getSelectedPosition())
+        self.groups[FAVORITES] = (self.groups[FAVORITES][0], favorites)
+        self.group_list.getListItem(FAVORITES).setLabel2(str(len(favorites)))
+        if self.shown_index == FAVORITES:
+            self.show_entries(self.groups[FAVORITES][0], favorites, self.channel_list.getSelectedPosition())
             if not favorites and not self.player:
                 self.setFocusId(GROUPS)
         else:
@@ -483,8 +516,8 @@ class MainWindow(xbmcgui.WindowXML):
         if not 0 <= index < len(self.groups):
             return
         name, members = self.groups[index]
-        # Favorites, All channels and Other are made by Easy Channel, not groups of the lists.
-        if index < 2 or name == text(30043):
+        # Recent, Favorites, All channels and Other are made by Easy Channel, not groups of the lists.
+        if index < LIST_GROUPS or name == text(30043):
             notify(text(30117))
             return
         dialog = xbmcgui.Dialog()

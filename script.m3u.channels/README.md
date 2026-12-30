@@ -10,7 +10,8 @@ Easy Channel is a Kodi add-on for watching M3U lists in a TV box style screen. A
 - Add lists from a web address, a file on the device or network, or the M3U files of a GitHub repository. No playlist or EPG configuration is required.
 - When a channel fails to open, or stops right after starting, Easy Channel offers to remove it.
 - **Check channels** tests a whole group at once and removes the channels that do not respond.
-- **Favorites** group at the top, kept across list updates.
+- **Recent** group at the top, with the last channels you watched.
+- **Favorites** group right below it, kept across list updates.
 - Search across all lists, restore removed channels, and export a clean M3U file for other apps.
 - Selecting **TV** in Kodi's main menu opens Easy Channel.
 - Interface in English and Brazilian Portuguese.
@@ -55,7 +56,7 @@ Hold **OK** on a group, or press **Menu**, and select **Rename group** or **Dele
 
 - **Rename group** shows the group under a new name. The lists keep their own names, so the new name stays when a list is downloaded again. Renaming a group to the name of another group joins them.
 - **Delete group** removes all its channels, after a confirmation. They are listed in **Removed channels**, where they can be restored. A channel that is also in another group leaves that group too.
-- **Favorites**, **All channels** and **Other** are made by Easy Channel and cannot be renamed or deleted.
+- **Recent**, **Favorites**, **All channels** and **Other** are made by Easy Channel and cannot be renamed or deleted.
 
 ### TV player
 
@@ -83,9 +84,15 @@ The toolbar above the groups shows the name of the focused tool.
 | Check mark | **Check channels** tests every channel of the shown group. The tool shows the group name. Channels that do not respond can be removed all at once or one by one. |
 | Trash can | **Removed channels** lists what you removed. Select channels to restore them. |
 
+### Recent
+
+**Recent** is the first group in the list. It shows the last 20 channels you watched, the latest at the top. A channel enters it when its video starts, so a channel that does not open stays out, and a channel watched again moves to the top. Channels you remove, and the channels of a list you delete, leave the group.
+
+In the TV player, Up and Down follow the order the group had when the player opened.
+
 ### Favorites
 
-Select the star on a channel to add it to **Favorites**, the first group in the list. Favorites keep the order in which they were added, open first when Easy Channel starts, and are kept when a list is updated.
+Select the star on a channel to add it to **Favorites**, the group below **Recent**. Favorites keep the order in which they were added, open first when Easy Channel starts, and are kept when a list is updated.
 
 ### Channels that do not work
 
@@ -165,6 +172,7 @@ Easy Channel stores its data in Kodi's add-on data folder, `userdata/addon_data/
 | `cache/` | Saved copies of the lists. |
 | `removed.json` | Removed channels. |
 | `favorites.json` | Favorite channels. |
+| `recents.json` | Channels watched last, shown in **Recent**. |
 | `group_names.json` | Names given to groups with **Rename group**. |
 | `repositories.json` | GitHub repositories, once the suggested ones are changed. |
 
@@ -192,7 +200,7 @@ Easy Channel does not provide any content. It plays the lists you add, and you a
 | `resources/lib/m3u.py` | M3U parsing and writing. |
 | `resources/lib/probe.py` | Stream checks. |
 | `resources/lib/github.py` | GitHub repository search. |
-| `resources/lib/storage.py` | Lists, cache, favorites and removed channels. |
+| `resources/lib/storage.py` | Lists, cache, favorites, recent channels and removed channels. |
 | `resources/lib/tv_menu.py` | TV menu service. |
 | `resources/skins/default/` | Window layouts and textures. |
 
