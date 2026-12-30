@@ -182,13 +182,30 @@
         </control>
       </focusedlayout>
     </control>
-    <control type="button" id="201">
+    <control type="button" id="202">
       <left>440</left>
       <top>840</top>
-      <width>512</width>
+      <width>336</width>
       <height>76</height>
       <onup>100</onup>
       <onleft>203</onleft>
+      <onright>201</onright>
+      <font>font13</font>
+      <align>center</align>
+      <aligny>center</aligny>
+      <textcolor>FFF4F4F5</textcolor>
+      <focusedcolor>FFFFFFFF</focusedcolor>
+      <texturefocus border="16" colordiffuse="FF4682B4">panel.png</texturefocus>
+      <texturenofocus border="16" colordiffuse="FF222328">panel.png</texturenofocus>
+      <label>$ADDON[script.m3u.movies 30400]</label>
+    </control>
+    <control type="button" id="201">
+      <left>792</left>
+      <top>840</top>
+      <width>336</width>
+      <height>76</height>
+      <onup>100</onup>
+      <onleft>202</onleft>
       <onright>203</onright>
       <font>font13</font>
       <align>center</align>
@@ -200,13 +217,13 @@
       <label>$ADDON[script.m3u.movies 30272]</label>
     </control>
     <control type="button" id="203">
-      <left>968</left>
+      <left>1144</left>
       <top>840</top>
-      <width>512</width>
+      <width>336</width>
       <height>76</height>
       <onup>100</onup>
       <onleft>201</onleft>
-      <onright>201</onright>
+      <onright>202</onright>
       <font>font13</font>
       <align>center</align>
       <aligny>center</aligny>

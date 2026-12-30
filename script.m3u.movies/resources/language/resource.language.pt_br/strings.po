@@ -1288,3 +1288,219 @@ msgstr "2x"
 msgctxt "#30398"
 msgid "Kodi cannot change the speed of this video"
 msgstr "O Kodi não consegue mudar a velocidade deste vídeo"
+
+msgctxt "#30400"
+msgid "Discover addons"
+msgstr "Descobrir addons"
+
+msgctxt "#30401"
+msgid "Search"
+msgstr "Buscar"
+
+msgctxt "#30402"
+msgid "Search: {0}"
+msgstr "Busca: {0}"
+
+msgctxt "#30403"
+msgid "Show: {0}"
+msgstr "Mostrar: {0}"
+
+msgctxt "#30404"
+msgid "All"
+msgstr "Todos"
+
+msgctxt "#30405"
+msgid "Loading the addons of stremio-addons.net…"
+msgstr "Carregando os addons do stremio-addons.net…"
+
+msgctxt "#30406"
+msgid "Could not load the addons of stremio-addons.net: {0}[CR]Check the connection and open Discover addons again."
+msgstr "Não foi possível carregar os addons do stremio-addons.net: {0}[CR]Verifique a conexão e abra Descobrir addons de novo."
+
+msgctxt "#30407"
+msgid "{0} addons"
+msgstr "{0} addons"
+
+msgctxt "#30408"
+msgid "Source: Stremio Addons, stremio-addons.net, the community list of Stremio addons"
+msgstr "Fonte: Stremio Addons, stremio-addons.net, a lista de addons do Stremio feita pela comunidade"
+
+msgctxt "#30409"
+msgid "TV"
+msgstr "TV"
+
+msgctxt "#30410"
+msgid "Installed"
+msgstr "Instalado"
+
+msgctxt "#30411"
+msgid "Configure first"
+msgstr "Configurar antes"
+
+msgctxt "#30412"
+msgid "Configurable"
+msgstr "Configurável"
+
+msgctxt "#30413"
+msgid "No addon found."
+msgstr "Nenhum addon encontrado."
+
+msgctxt "#30414"
+msgid "Could not update the list: {0}. Showing the one of {1}."
+msgstr "Não foi possível atualizar a lista: {0}. Mostrando a de {1}."
+
+msgctxt "#30415"
+msgid "Install"
+msgstr "Instalar"
+
+msgctxt "#30416"
+msgid "Configure on the phone"
+msgstr "Configurar no celular"
+
+msgctxt "#30417"
+msgid "This addon must be configured on its site before it is installed, as to choose its catalogs or add an account. Easy Movie shows a QR code to do it on the phone."
+msgstr "Este addon precisa ser configurado no site dele antes de ser instalado, como para escolher os catálogos ou adicionar uma conta. O Easy Movie mostra um QR code para fazer isso no celular."
+
+msgctxt "#30418"
+msgid "It can be installed as it is, or configured first on the phone, as to choose its options or add an account."
+msgstr "Ele pode ser instalado como está, ou configurado antes no celular, como para escolher as opções ou adicionar uma conta."
+
+msgctxt "#30419"
+msgid "Configure {0}"
+msgstr "Configurar {0}"
+
+msgctxt "#30420"
+msgid "1. Point the camera of the phone at the QR code, or open the address below on it. The phone must be on the same network as the TV.[CR]2. Open the configuration of {0} and choose its options.[CR]3. Copy the install link it gives, paste it on the page and send it. Easy Movie adds the addon."
+msgstr "1. Aponte a câmera do celular para o QR code, ou abra nele o endereço abaixo. O celular precisa estar na mesma rede da TV.[CR]2. Abra a configuração do {0} e escolha as opções.[CR]3. Copie o link de instalação que ela gerar, cole na página e envie. O Easy Movie adiciona o addon."
+
+msgctxt "#30421"
+msgid "Waiting for the phone…"
+msgstr "Aguardando o celular…"
+
+msgctxt "#30422"
+msgid "The page is open on the phone. Waiting for the link…"
+msgstr "A página está aberta no celular. Aguardando o link…"
+
+msgctxt "#30423"
+msgid "Reading the link…"
+msgstr "Lendo o link…"
+
+msgctxt "#30424"
+msgid "Open the configuration of {0}, choose its options and finish it."
+msgstr "Abra a configuração do {0}, escolha as opções e conclua."
+
+msgctxt "#30425"
+msgid "Open the configuration"
+msgstr "Abrir a configuração"
+
+msgctxt "#30426"
+msgid "Copy the install link it gives at the end, with its Copy button, or by holding its Install button, and paste it here."
+msgstr "Copie o link de instalação que ela gerar no final, pelo botão de copiar, ou segurando o botão de instalar, e cole aqui."
+
+msgctxt "#30427"
+msgid "Send to the TV"
+msgstr "Enviar para a TV"
+
+msgctxt "#30428"
+msgid "The link goes only to Easy Movie on your TV, and only while the QR code is on its screen."
+msgstr "O link vai só para o Easy Movie da sua TV, e só enquanto o QR code estiver na tela."
+
+msgctxt "#30429"
+msgid "This page is closed. Choose the addon on the TV again for a new QR code."
+msgstr "Esta página foi fechada. Escolha o addon na TV de novo para ter um novo QR code."
+
+msgctxt "#30430"
+msgid "Added to Easy Movie: {0}. You can close this page."
+msgstr "Adicionado ao Easy Movie: {0}. Pode fechar esta página."
+
+msgctxt "#30431"
+msgid "This is the link of the addon before it is configured. Finish its configuration and copy the link it gives then."
+msgstr "Este é o link do addon antes de ser configurado. Conclua a configuração e copie o link que ela gerar."
+
+msgctxt "#30432"
+msgid "Another link is being read. Wait a moment and send it again."
+msgstr "Outro link está sendo lido. Aguarde um momento e envie de novo."
+
+msgctxt "#30433"
+msgid "Easy Movie could not find the address of this device on the network. Check that it is connected."
+msgstr "O Easy Movie não encontrou o endereço deste aparelho na rede. Verifique se ele está conectado."
+
+msgctxt "#30434"
+msgid "Could not open the page for the phone: {0}"
+msgstr "Não foi possível abrir a página para o celular: {0}"
+
+msgctxt "#30435"
+msgid "Community addons whose catalogs or sources Easy Movie uses, the most starred first."
+msgstr "Addons da comunidade cujos catálogos ou fontes o Easy Movie usa, os com mais estrelas primeiro."
+
+msgctxt "#30440"
+msgid "Type the title of a movie or series"
+msgstr "Digite o título de um filme ou série"
+
+msgctxt "#30441"
+msgid "Clear"
+msgstr "Limpar"
+
+msgctxt "#30442"
+msgid "All"
+msgstr "Tudo"
+
+msgctxt "#30443"
+msgid "My lists"
+msgstr "Minhas listas"
+
+msgctxt "#30444"
+msgid "Recent searches"
+msgstr "Buscas recentes"
+
+msgctxt "#30445"
+msgid "Searching {0}…"
+msgstr "Buscando em {0}…"
+
+msgctxt "#30446"
+msgid "Searching…"
+msgstr "Buscando…"
+
+msgctxt "#30447"
+msgid "Nothing found for {0}."
+msgstr "Nada encontrado para {0}."
+
+msgctxt "#30448"
+msgid "Nothing in {0} for this search. Choose another filter on the left."
+msgstr "Nada em {0} para esta busca. Escolha outro filtro à esquerda."
+
+msgctxt "#30449"
+msgid "{0} did not answer. Press OK on the box to search again."
+msgstr "{0} não respondeu. Aperte OK na caixa para buscar de novo."
+
+msgctxt "#30450"
+msgid "Press OK on the box above to type the title of a movie or series."
+msgstr "Aperte OK na caixa acima para digitar o título de um filme ou série."
+
+msgctxt "#30451"
+msgid "Press OK on the box above to type a title, or choose a recent search on the left."
+msgstr "Aperte OK na caixa acima para digitar um título, ou escolha uma busca recente à esquerda."
+
+msgctxt "#30452"
+msgid "Remove from recent searches"
+msgstr "Remover das buscas recentes"
+
+msgctxt "#30453"
+msgid "Clear recent searches"
+msgstr "Limpar as buscas recentes"
+
+msgctxt "#30454"
+msgid "OK: details  ·  Menu: options  ·  Back: filters"
+msgstr "OK: detalhes  ·  Menu: opções  ·  Voltar: filtros"
+
+msgctxt "#30455"
+msgid "OK: search again  ·  Menu: remove  ·  Back: close"
+msgstr "OK: buscar de novo  ·  Menu: remover  ·  Voltar: fechar"
+
+msgctxt "#30456"
+msgid "Right: results  ·  Back: close"
+msgstr "Direita: resultados  ·  Voltar: fechar"
+
+msgctxt "#30457"
+msgid "OK: type a title  ·  Back: close"
+msgstr "OK: digitar um título  ·  Voltar: fechar"

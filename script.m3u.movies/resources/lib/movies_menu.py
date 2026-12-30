@@ -24,6 +24,8 @@ from resources.lib import direct, drives, torrents
 
 ADDON_ID = "script.m3u.movies"
 RUNNING_PROPERTY = ADDON_ID + ".running"
+# The id of the full window of Easy Movie that is on top, so a second start shows it again rather than opening another.
+WINDOW_PROPERTY = ADDON_ID + ".window"
 # Estuary's main menu is container 9000. Its Movies and TV shows entries have the ids movies and tvshows.
 MENU_ENTRY = "Container(9000).ListItem.Property(id)"
 # With an empty library, these entries open the video sources. Kodi's own library is left alone.

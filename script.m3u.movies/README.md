@@ -12,7 +12,7 @@ Easy Movie is a Kodi add-on that shows the movies and series of your M3U lists a
 - Movie details with a large poster, genre, running time and source list, and **Play**, **Favorite** and **Remove movie** buttons.
 - Add lists from a web address, a file on the device or network, or the M3U files of a GitHub repository. No playlist configuration is required.
 - The popular, featured and new movies and series of Cinemeta, the catalog of Stremio, and its genres, with movies and series together, after the groups of your lists. Catalog titles can be kept in **Favorites**, and those that are also in your lists play from there.
-- Add Stremio addons by their address, as in Stremio. Their catalogs join the groups, and their sources open in a side panel: a torrent goes to Downloads, and a direct link plays at once or downloads.
+- Add Stremio addons by their address, as in Stremio, or pick them from the community list of [stremio-addons.net](https://stremio-addons.net) with the remote. Their catalogs join the groups, and their sources open in a side panel: a torrent goes to Downloads, and a direct link plays at once or downloads.
 - The details of a movie or series that is downloaded show a green check, and so do its downloaded episodes.
 - Download torrents from magnet links, `.torrent` files or the catalog, and the direct links of the catalog, into a folder you choose, with a download list that shows progress, speed, time left and the free space of the folder.
 - Add folders with your own video files, on the SD card, a USB drive or a network share. Posters and details come from Cinemeta, and files can be renamed or deleted from the catalog.
@@ -21,7 +21,7 @@ Easy Movie is a Kodi add-on that shows the movies and series of your M3U lists a
 - When a movie fails to open, or stops right after starting, Easy Movie offers to remove it.
 - **Check movies** tests a whole genre at once and removes the movies that do not respond.
 - **Favorites** genre at the top, kept across list updates.
-- Search your lists and Cinemeta at once, restore removed movies, and export a clean M3U file for other apps.
+- A search screen that looks in your lists, Cinemeta and the addons that can search at once, with the words searched at the top, filters for movies, series and each source on the left, and the posters on the right. Restore removed movies, and export a clean M3U file for other apps.
 - With an empty library, selecting **Movies** or **TV shows** in Kodi's main menu opens Easy Movie, on the movies or on the series.
 - Interface in English and Brazilian Portuguese.
 
@@ -160,11 +160,30 @@ The toolbar above the genres shows the name of the focused tool.
 
 | Icon | Tool |
 | --- | --- |
-| Magnifier | **Search movies and series** by title in your lists, whose results show first, and in Cinemeta. |
+| Magnifier | **Search movies and series** opens the search. See [Search](#search). |
 | Check mark | **Check movies** tests every movie of the shown group of your lists. The tool shows the group name. Movies that do not respond can be removed all at once or one by one. The groups of the catalog are not checked. |
 | Puzzle piece | **Addons** opens the Stremio addons. See [Addons](#addons). |
 | Gear | **Settings** opens the list manager, with the settings of Easy Movie. See [Managing lists](#managing-lists). |
 | Download arrow | **Downloads** opens the torrent download manager. See [Downloads](#downloads). |
+
+### Search
+
+The magnifier in the toolbar opens **Search** on a screen of its own. The main screen stays as it was behind it.
+
+- The box at the top shows the words searched. **OK** on it opens the keyboard with them, to change them, and **Clear**, on its right, empties it. When there is no recent search, the keyboard opens at once.
+- The movies and series of your lists and folders that match show at once. Their names are compared without accents and by words in any order, so `acao` finds **Ação** and `aneis senhor` finds **O Senhor dos Anéis**. A series is also found by the names of its episodes, after the series found by their names.
+- [Cinemeta](https://v3-cinemeta.strem.io) and the [addons](#addons) that can search are asked at the same time, and their titles show as each one answers, while a spinner turns above the left side next to the names of those that have not answered yet. An addon is asked with one search catalog of each type, the ones made for searching first.
+- On the left are **All**, **Movies** and **Series**, then **My lists**, **Cinemeta** and each addon that can search, with how many titles each found: **…** while it has not answered, and **–** when it did not answer. **Up** and **Down** show the titles of each. A title that Cinemeta and an addon both found shows once, and in the filters of both.
+- On the right are the posters, as in the main screen. **OK** opens the details of a title, with **Play** and **Sources**, and **Menu** has the options of the main screen. Back from the details, and the end of a movie played from them, come back to the search as it was.
+- With the box empty, the left side lists the last 10 searches. **OK** searches one again, and **Menu** removes it or all of them.
+- **Search** opens again on the last search, with the same filter and the same poster highlighted. The first time it opens after Easy Movie opens again, the last search runs again.
+
+| Key | On the box | On the left | On a poster |
+| --- | --- | --- | --- |
+| **Up / Down** | **Down** moves to the posters, or to the left side when there are none. | Move between the filters. Up on the first moves to the box. | Move between rows. Up on the first row moves to the box. |
+| **Left / Right** | Move between the box and **Clear**. | **Right** moves to the posters. | Move between posters. Left in the first column moves to the left side. |
+| **OK** | Open the keyboard. | Move to the posters, or search a recent search again. | Open the details. |
+| **Back** | Close the search. | Close the search. | Move to the left side. |
 
 ### Movies that do not work
 
@@ -233,12 +252,34 @@ Each source shows its file or release name, and whether it is a **Torrent** or a
 The puzzle piece in the toolbar opens **Addons**, the Stremio addons whose catalogs and sources Easy Movie uses. A Stremio addon is a web address that describes itself in a `manifest.json` file and answers with catalogs, details, sources or subtitles.
 
 - **Cinemeta** is built in and always listed first.
+- **Discover addons** lists the addons of the community. See [Discover addons](#discover-addons).
 - **Add addon** asks for the address of an addon. Paste its `manifest.json` address, the address without `manifest.json`, or a `stremio://` install link. Typing an address with the remote is slow, so paste it from a phone with [Kore](https://kodi.wiki/view/Kore) or Yatse while the keyboard is open.
 - Each addon shows its logo, version, what it gives (catalogs, details, sources, subtitles), for which types, and its server.
 - Select an addon to **Update addon**, which reads its manifest again, or **Remove addon**.
-- An addon that must be configured first, such as one that asks for a language or an account, shows the address of its configuration page. Configure it there on a phone or computer, and add the address it gives.
+- An addon that must be configured first, such as one that asks for a language or an account, shows the address of its configuration page. Configure it there on a phone or computer, and add the address it gives, or find the addon in **Discover addons**, which does it with a QR code.
 
 The catalogs of an addon that can be shown without a search or a genre appear in the groups, after the ones of Cinemeta. Catalogs of movies and series with the same name, as Netflix, show their type, and a catalog without a name takes the name of its addon. Their titles open with the details of the addon when it gives them, or of Cinemeta. The sources of addons are listed in [Sources](#sources).
+
+### Discover addons
+
+**Discover addons**, in **Addons**, lists the addons of [Stremio Addons](https://stremio-addons.net), the list of Stremio addons kept by the community, read from its [public API](https://docs.stremio-addons.net/developers/api). It shows the addons whose catalogs or sources Easy Movie uses, the most starred first. Addons of subtitles or live TV only, and adult addons, are left out.
+
+- Each addon shows its logo, its stars, its description, what it gives and for which types, and on the right **Installed** with a green check, **Configure first**, or **Configurable**.
+- **Search** finds addons by words of their name and description. Search again with nothing typed to list them all.
+- **Show** goes through **All**, **Sources** and **Catalogs**, to list only the addons that give sources or catalogs.
+- OK on an addon shows its description and offers **Install**, which adds it as **Add addon** does, reading its manifest from its own address. A **Configurable** addon also offers **Configure on the phone**, to choose its options first, as to add a debrid account.
+- OK on an installed addon offers **Update addon** and **Remove addon**. An addon counts as installed when one with its id is, as one configured with other options.
+- The list is read once a day and saved. When stremio-addons.net cannot be reached, the saved list shows with a line that says so, and without one, Discover addons says why and lists nothing until it is opened again.
+
+#### Configure on the phone
+
+An addon marked **Configure first** must be configured on its site before it is installed, as one that asks for an account or for the catalogs to show. OK offers **Configure on the phone**, which shows a QR code and the address it opens:
+
+1. Point the camera of a phone on the same network as the TV at the QR code. It opens a page of Easy Movie.
+2. **Open the configuration** opens the configuration page of the addon. Choose its options there.
+3. Copy the install link it gives at the end, with its copy button or by holding its install button, paste it on the page of Easy Movie and select **Send to the TV**. A `stremio://` link works too.
+
+Easy Movie reads the link as **Add addon** does and adds the addon. The page says so, or why it could not, as when the link is still the one of the addon before its configuration, and so does the TV, which closes the QR code a moment after the addon is added. The page is served only while the QR code is on the screen, on a free port, at an address with a random part that only the QR code gives, and its link is never written to the log of Kodi.
 
 ## Downloads
 
@@ -351,20 +392,24 @@ Easy Movie stores its data in Kodi's add-on data folder, `userdata/addon_data/sc
 | `watchlist.json` | Catalog titles added to **Favorites**. |
 | `picks.json` | The files chosen from torrents of season packs, by torrent. |
 | `addons.json` | Stremio addons added in **Addons**, with their addresses and manifests. |
+| `community.json` | The addons of stremio-addons.net shown in **Discover addons**, saved for a day. |
+| `searches.json` | The last search and the last 10 searches. |
 | `assistant-sources.json` | The sources listed for the AI assistant in the last hours, so it can download or play one of them. |
 | `torrest/` | The torrent engine, its settings, log and saved downloads. |
 | `subtitles/` | Subtitles downloaded from OpenSubtitles for the movie playing. |
 | `repositories.json` | GitHub repositories, once the suggested one is changed. |
 
-Easy Movie connects only to the addresses of your lists, streams and posters, to `api.github.com` and `raw.githubusercontent.com` when you search a repository, to `v3-cinemeta.strem.io` and `cinemeta-catalogs.strem.io` to look up the videos of folders, sending their titles, and to show the catalog and its searches, to `opensubtitles-v3.strem.io` and the `strem.io` servers of its files for subtitles, sending the IMDb id of the movie or episode, the name of its file and the OpenSubtitles hash of the file, which is computed from its size and its first and last 64 KB, to the addresses of the Stremio addons you add, and, for torrent downloads, to the trackers and peers of the torrents you add. The Cinemeta lookups of folders and the automatic subtitles can be turned off in the settings. It sends no usage data.
+Easy Movie connects only to the addresses of your lists, streams and posters, to `api.github.com` and `raw.githubusercontent.com` when you search a repository, to `v3-cinemeta.strem.io` and `cinemeta-catalogs.strem.io` to look up the videos of folders, sending their titles, and to show the catalog and its searches, to `opensubtitles-v3.strem.io` and the `strem.io` servers of its files for subtitles, sending the IMDb id of the movie or episode, the name of its file and the OpenSubtitles hash of the file, which is computed from its size and its first and last 64 KB, to the addresses of the Stremio addons you add, which also receive the words of a search when they can search, to `stremio-addons.net` when **Discover addons** opens and its saved list is more than a day old, sending nothing but the request for the list, and to the servers of the logos of its addons, and, for torrent downloads, to the trackers and peers of the torrents you add. The Cinemeta lookups of folders and the automatic subtitles can be turned off in the settings. It sends no usage data. While the QR code of **Configure on the phone** is on the screen, Easy Movie answers on the home network on a free port, for the page of the phone, and stops when the QR code closes.
 
 ## Known limitations
 
 - A check confirms that a stream server answers, not that the movie plays. Movies that pass a check can still fail, and are then offered for removal after playback.
 - Series are recognized by episode codes in the names. Episodes without a code are shown as movies.
 - Kodi's own dialogs, such as confirmations, selection lists and the keyboard, use the style of the current skin.
-- The catalog shows catalogs of movies, series and anime. Catalogs of live TV and catalogs that need a search or a genre are left out. Addon searches are not used yet: **Search** searches your lists and Cinemeta.
+- The catalog shows catalogs of movies, series and anime. Catalogs of live TV and catalogs that need a search or a genre are left out of the groups. **Search** asks an addon with one search catalog of each type, and shows the first page of what each source finds.
+- A title of the catalog that is also in your lists shows twice in a search, as the movie or series of your lists and as the title of the catalog, whose details offer **Play** from your lists.
 - Direct links from addons play without saving progress, and their titles are not marked as watched.
+- **Discover addons** reads the API of stremio-addons.net, which its makers call experimental. If it changes, Discover addons says it cannot read the list, and addons can still be added by their address. The other hosts of an addon that the site lists, its instances, are not shown. What an addon gives is what it gave when the site read it: **Install** reads its manifest again, and offers its configuration when it now asks for one.
 - Online subtitles depend on the OpenSubtitles v3 service of Stremio, which may change. A subtitle of another release of the movie can be out of sync. Rare and very new titles may have none in Portuguese.
 - While a movie is paused, the Kodi skin also shows its own time bar at the top of the screen. Subtitles are drawn behind the playback controls while these are shown.
 
@@ -376,19 +421,23 @@ The catalog comes with Cinemeta only, which gives posters and details, not video
 
 ## Development
 
-Easy Movie shares its design and most of its code with Easy Channel. Each add-on keeps its own copy, as the repository conventions ask for self-contained add-ons. `m3u.py`, `probe.py`, `github.py` and `storage.py` are the same modules, with the defaults and the `#EXTINF` duration that movies need. `watcher.py` also records progress, and `series.py` is specific to Easy Movie. `series.py`, `folders.py`, `cinemeta.py`, `stremio.py`, `subtitles.py` and `torrents.py` do not import Kodi modules and can be tested with a regular Python 3 interpreter.
+Easy Movie shares its design and most of its code with Easy Channel. Each add-on keeps its own copy, as the repository conventions ask for self-contained add-ons. `m3u.py`, `probe.py`, `github.py` and `storage.py` are the same modules, with the defaults and the `#EXTINF` duration that movies need. `watcher.py` also records progress, and `series.py` is specific to Easy Movie. `series.py`, `folders.py`, `cinemeta.py`, `stremio.py`, `search.py`, `community.py`, `phonelink.py`, `subtitles.py` and `torrents.py` do not import Kodi modules and can be tested with a regular Python 3 interpreter.
 
 | Path | Purpose |
 | --- | --- |
 | `default.py` | Opens the main window, or answers the AI assistant of Easy AI when called with `mcp`. |
 | `service.py` | Background service for the Movies and TV shows menus, the torrent engine, the files chosen from packs and the direct links. |
-| `resources/lib/gui.py` | Main window with the groups of the lists and the catalogs, movie and series details, the details of catalog titles, sources, addons, downloads, list manager and repository manager. |
+| `resources/lib/gui.py` | Main window with the groups of the lists and the catalogs, the search screen, movie and series details, the details of catalog titles, sources, addons, downloads, list manager and repository manager. |
+| `resources/lib/search.py` | The search: the titles of the lists that match, the results of each source with the filters and their counts, and the recent searches. |
 | `resources/lib/downloads.py` | Adding, pausing, resuming and removing downloads, shared by **Downloads** and the AI assistant. |
 | `resources/lib/assistant.py` | The tools of the AI assistant of Easy AI, declared in `resources/mcp.json`. |
 | `resources/lib/series.py` | Episode recognition and grouping into series. |
 | `resources/lib/folders.py` | Video folders: finds the videos and describes them as an M3U list. |
 | `resources/lib/cinemeta.py` | Cinemeta catalogs, search, details and episodes. |
-| `resources/lib/stremio.py` | Stremio addons: manifests, catalogs, details and sources. |
+| `resources/lib/stremio.py` | Stremio addons: manifests, catalogs and their searches, details and sources. |
+| `resources/lib/community.py` | The addons of stremio-addons.net for **Discover addons**: the pages of its API, what each addon gives, and the saved list. |
+| `resources/lib/phonelink.py` | The page of the phone for **Configure on the phone**, its server and its QR code. |
+| `resources/lib/qrcodegen.py` | QR codes, by [Project Nayuki](https://www.nayuki.io/page/qr-code-generator-library) under the MIT License, the same copy as in Easy AI. |
 | `resources/lib/torrents.py` | Torrent engine: starts Torrest and uses its API, and keeps the files chosen from packs downloading alone. |
 | `resources/bin/` | Torrest executables for each platform, with their license and checksums. |
 | `resources/lib/watcher.py` | Playback from the video playlist of Kodi, the next episode queued after each one, progress and failure detection, and the direct links of the catalog. |

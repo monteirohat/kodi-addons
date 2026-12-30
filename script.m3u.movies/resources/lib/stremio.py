@@ -1,7 +1,8 @@
 """Stremio addons: the manifest that describes an addon, and its catalogs and details. Free of Kodi imports.
 
 An addon is an address that answers JSON: manifest.json, then /catalog/{type}/{id}.json, /meta/{type}/{id}.json
-and /stream/{type}/{id}.json for the resources it declares.
+and /stream/{type}/{id}.json for the resources it declares. A catalog that searches answers
+/catalog/{type}/{id}/search={words}.json.
 """
 
 import json
@@ -50,7 +51,14 @@ def load_manifest(url):
     if not isinstance(manifest, dict) or not manifest.get("id") or not manifest.get("name") \
             or not isinstance(manifest.get("resources"), list):
         raise AddonError("not a Stremio addon")
-    return manifest
+    return dict(manifest, name=addon_name(manifest))
+
+
+def addon_name(manifest):
+    """The name of an addon as Kodi draws it: without the emoji and flags some addons put in it, which its fonts show
+    as empty boxes. An addon whose name is only those takes its id."""
+    name = manifest.get("name")
+    return plain(name if isinstance(name, str) else "") or str(manifest.get("id") or "")
 
 
 def resource_names(manifest):
@@ -84,9 +92,9 @@ def catalog_name(name, addon_name):
     names the addon. A short name of the addon in front is kept, with a dot after it, as in "Brazuca Play  ·  Filmes"
     for "Brazuca Play - Filmes" of the addon "Brazuca Play (Não Oficial)". A catalog without a name takes the name of
     the addon."""
-    name = " ".join(name.split())
+    name, addon_name = plain(name), plain(addon_name)
     if not name:
-        return " ".join(addon_name.split()), True
+        return addon_name, True
     for separator in (" - ", " | ", ": "):
         prefix, found, rest = name.partition(separator)
         if found and rest and addon_name.lower().startswith(prefix.strip().lower()):
@@ -112,11 +120,35 @@ def supports(manifest, wanted, kind, item_id):
     return False
 
 
-def catalog(base, kind, catalog_id, skip=0):
-    """A page of an addon catalog. An empty page is the end."""
-    path = "/catalog/%s/%s" % (kind, urllib.parse.quote(catalog_id, safe=""))
+def search_catalogs(manifest, kinds):
+    """The catalogs of an addon that search titles, at most one of each kind, as (kind, id), in the order of kinds.
+    A catalog made for searching, which requires a search, comes before one that also takes a search, and one that
+    requires anything else, as a genre, is left out."""
+    found = {}
+    for catalog in manifest.get("catalogs") or []:
+        if not isinstance(catalog, dict) or catalog.get("type") not in kinds or not catalog.get("id"):
+            continue
+        extra = catalog.get("extra") or [{"name": name} for name in catalog.get("extraSupported") or []]
+        extra = [item for item in extra if isinstance(item, dict)]
+        if not any(item.get("name") == "search" for item in extra):
+            continue
+        required = {item.get("name") for item in extra if item.get("isRequired")} | set(catalog.get("extraRequired") or [])
+        if required - {"search"}:
+            continue
+        rank = 0 if "search" in required else 1
+        if catalog["type"] not in found or rank < found[catalog["type"]][0]:
+            found[catalog["type"]] = (rank, catalog["id"])
+    return [(kind, found[kind][1]) for kind in kinds if kind in found]
+
+
+def catalog(base, kind, catalog_id, skip=0, search=""):
+    """A page of an addon catalog, or the titles it finds for search. An empty page is the end."""
+    extra = ["search=" + urllib.parse.quote(search, safe="")] if search else []
     if skip:
-        path += "/skip=%d" % skip
+        extra.append("skip=%d" % skip)
+    path = "/catalog/%s/%s" % (kind, urllib.parse.quote(catalog_id, safe=""))
+    if extra:
+        path += "/" + "&".join(extra)
     return fetch(base + path + ".json").get("metas") or []
 
 

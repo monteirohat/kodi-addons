@@ -1,20 +1,22 @@
 """Movie and series catalog, movie and series details, and the modal list and repository managers."""
 
 from concurrent.futures import ThreadPoolExecutor
+import functools
 import itertools
 import os
 import posixpath
 import re
 import threading
 import time
+import uuid
 from urllib.parse import quote, urlencode, urlsplit
 
 import xbmc
 import xbmcgui
 import xbmcvfs
 
-from resources.lib import (cinemeta, controls, direct, downloads, drives, folders, github, m3u, movies_menu, probe, series,
-                          storage, stremio, torrents)
+from resources.lib import (cinemeta, community, controls, direct, downloads, drives, folders, github, m3u, movies_menu,
+                           phonelink, probe, search, series, storage, stremio, torrents)
 from resources.lib.downloads import (DIRECT_JOBS, LOW_SPACE, PICKS_FILE, adopted_pick, engine, engine_settings, free_space,
                                      picked_label, size_bytes)
 from resources.lib.watcher import Watcher
@@ -39,11 +41,22 @@ MANAGER_LISTS, MANAGER_EMPTY = 100, 300
 MANAGER_ADD, MANAGER_SETTINGS, MANAGER_CLOSE, MANAGER_GITHUB, MANAGER_REMOVED = 201, 202, 203, 204, 205
 CATALOG_WATCH, CATALOG_MY_LIST, CATALOG_SOURCES = 201, 202, 203
 SOURCES_LIST, SOURCES_EMPTY = 100, 300
-ADDONS_LIST, ADDONS_ADD, ADDONS_CLOSE = 100, 201, 203
+ADDONS_LIST, ADDONS_ADD, ADDONS_DISCOVER, ADDONS_CLOSE = 100, 201, 202, 203
+DISCOVER_LIST, DISCOVER_EMPTY, DISCOVER_SEARCH, DISCOVER_SHOW, DISCOVER_CLOSE = 100, 300, 201, 202, 203
+PHONE_CANCEL = 201
+SEARCH_BOX, SEARCH_CLEAR, SEARCH_FILTERS, SEARCH_RESULTS = 201, 202, 300, 500
+# Names of the filters of a search before those of its sources, which are named after them.
+FILTER_NAMES = {"all": 30442, "movie": 30201, "series": 30117}
+# The addons of stremio-addons.net, saved for a day.
+COMMUNITY_FILE = os.path.join(storage.PROFILE, "community.json")
+# What Show lists of the addons of stremio-addons.net, in the order OK goes through: what they give, and its name.
+SHOW_FILTERS = [("", 30404), ("stream", 30285), ("catalog", 30284)]
+# Seconds the QR code stays on the screen after its addon was added, so the TV says so.
+PHONE_DONE_SECONDS = 2
 # Types of the addon catalogs that are shown.
 CATALOG_TYPES = ("movie", "series", "anime")
 RESOURCE_NAMES = {"catalog": 30284, "meta": 30287, "stream": 30285, "subtitles": 30286}
-TYPE_NAMES = {"movie": 30201, "series": 30117, "channel": 30288}
+TYPE_NAMES = {"movie": 30201, "series": 30117, "channel": 30288, "tv": 30409}
 # The catalog loads its next page when the selection gets this close to the last poster.
 LOAD_MORE_BEFORE = 12
 DOWNLOADS_LIST, DOWNLOADS_EMPTY = 100, 300
@@ -382,8 +395,8 @@ class MainWindow(xbmcgui.WindowXML):
 
     The first groups hold the movies and series of the lists and folders. After them come the catalogs of Cinemeta
     and of the addons, which load page by page, and the genres of Cinemeta, with movies and series together. Favorites
-    and the results of a search hold both: entries of the lists and titles of the catalog. Titles of the catalog that
-    are also in the lists can be played from their details.
+    holds both: entries of the lists and titles of the catalog. Titles of the catalog that are also in the lists can be
+    played from their details. Search opens a screen of its own, see SearchWindow.
     """
 
     def __init__(self, *args, **kwargs):
@@ -409,9 +422,13 @@ class MainWindow(xbmcgui.WindowXML):
         self.grid_position = -1
         self.start_group = None
         self.movies, self.shows, self.catalog, self.progress = [], [], [], {}
+        # The search screen as it was left, see searches.
+        self.search_state = None
         self.watcher = Watcher(self.on_failure, self.on_progress, self.following)
 
     def onInit(self):
+        self.window_id = xbmcgui.getCurrentWindowId()
+        on_top(self.window_id)
         # Also called when returning from full screen video. Keep the current state then.
         if self.loaded:
             return
@@ -466,6 +483,9 @@ class MainWindow(xbmcgui.WindowXML):
         self.apply_metadata()
         self.build_groups(position)
         self.start_lookup()
+        if self.search_state:
+            # A movie removed from the results of a search leaves them too.
+            self.search_state.library_changed()
 
     # Details of the videos of folders, from Cinemeta
 
@@ -738,9 +758,9 @@ class MainWindow(xbmcgui.WindowXML):
 
     # Catalogs
 
-    def open_category(self, title, sources, prefix=(), position=0):
+    def open_category(self, title, sources, position=0):
         """Show a catalog: at once when its first page is loaded, otherwise once it loads on a thread. sources are
-        the (kind, key) its titles come from, and prefix are entries of the lists shown before them, as in a search."""
+        the (kind, key) its titles come from."""
         key = tuple(sources)
         self.shown_key = key
         page = self.pages.get(key)
@@ -749,11 +769,11 @@ class MainWindow(xbmcgui.WindowXML):
             self.show_items(title, page["items"], position, empty=text(30209))
             return
         self.page = None
-        self.show_items(title, list(prefix), empty=text(30207))
+        self.show_items(title, [], empty=text(30207))
         if page:
             # Its first page is still loading, and shows when it arrives.
             return
-        page = self.pages[key] = {"items": list(prefix), "skips": [0] * len(sources), "more": [True] * len(sources),
+        page = self.pages[key] = {"items": [], "skips": [0] * len(sources), "more": [True] * len(sources),
                                   "loading": True}
 
         def run():
@@ -769,8 +789,7 @@ class MainWindow(xbmcgui.WindowXML):
                 page["loading"] = False
                 if self.shown_key == key:
                     self.page = page
-                    selected = self.channel_list.getSelectedPosition() if prefix else 0
-                    self.show_items(title, page["items"], max(selected, 0), empty=text(30209))
+                    self.show_items(title, page["items"], empty=text(30209))
 
         threading.Thread(target=run, daemon=True).start()
 
@@ -803,10 +822,12 @@ class MainWindow(xbmcgui.WindowXML):
         return [item for row in itertools.zip_longest(*found) for item in row if item]
 
     def fetch(self, kind, key, skip):
+        """A page of titles. key is ("search", words) for a search of Cinemeta, ("addon", address, type, id, pages)
+        for a catalog of an addon, with the words after them for a search of the addon, or a catalog of Cinemeta."""
         if key[0] == "search":
             return cinemeta.search(kind, key[1])
         if key[0] == "addon":
-            return stremio.catalog(key[1], key[2], key[3], skip)
+            return stremio.catalog(key[1], key[2], key[3], skip, key[5] if len(key) > 5 else "")
         return cinemeta.catalog(kind, key[0], key[1], skip)
 
     def pages_more(self, key, metas):
@@ -1079,8 +1100,9 @@ class MainWindow(xbmcgui.WindowXML):
         notify(text(30030) if len(entries) == 1 else text(30029, len(entries)))
         self.reload()
 
-    def channel_menu(self):
-        entry = self.selected_item()
+    def channel_menu(self, entry=None):
+        """The menu of a poster: the highlighted one, or entry, as a result of the search."""
+        entry = self.selected_item() if entry is None else entry
         if entry is None:
             return
         if is_title(entry):
@@ -1286,27 +1308,19 @@ class MainWindow(xbmcgui.WindowXML):
         manager.doModal()
         del manager
 
+    def searches(self):
+        """The search screen as it was left, kept while Easy Movie is open."""
+        if self.search_state is None:
+            self.search_state = SearchState(self)
+        return self.search_state
+
     def search(self):
-        """Search the lists, whose results show first, and the movies and series of Cinemeta."""
-        query = xbmcgui.Dialog().input(text(30044)).strip()
-        if not query:
-            return
-        needle = query.casefold()
-        results = [movie for movie in self.movies if needle in movie["channel"]["name"].casefold()]
-        results += [show for show in self.shows if needle in show["name"].casefold()
-                    or any(needle in entry["channel"]["name"].casefold() for entry in show["episodes"])]
-        sources = [(kind, ("search", query)) for kind in ("movie", "series")]
-        with self.show_lock:
-            self.shown_index, self.shown_name = -1, None
-            self.open_category(text(30042, query), sources, prefix=results)
-        # The titles of Cinemeta load on a thread. Wait for them, so the focus can move to the posters.
-        key, monitor = tuple(sources), xbmc.Monitor()
-        for _ in range(150):
-            page = self.pages.get(key)
-            if results or self.shown_key != key or not page or not page["loading"]:
-                break
-            monitor.waitForAbort(0.1)
-        self.focus_channels()
+        """Open the search screen as it was left. The groups and posters stay as they are."""
+        window = SearchWindow("script-m3u-movies-search.xml", PATH, "default", "1080i")
+        window.main = self
+        window.doModal()
+        del window
+        on_top(self.window_id)
 
     def check_group(self):
         entries = [entry for item in self.items if not is_title(item) for entry in item_entries(item)]
@@ -1426,6 +1440,406 @@ class MainWindow(xbmcgui.WindowXML):
 
     def play(self, source):
         play_source(source, self.watcher)
+
+
+class SearchState:
+    """The search screen as it was left: the search and its results, the filter, the result highlighted in each
+    filter, where the focus was, and the recent searches. It lives as long as the main window, so the screen opens
+    again as it was, and the results that arrive while it is closed are kept. The last search is saved, and runs
+    again the first time the screen opens after Easy Movie opens again."""
+
+    def __init__(self, main):
+        self.main = main
+        saved = storage.get_searches()
+        self.recent = saved["recent"]
+        self.search = None
+        self.filter = "all"
+        # The key of the result highlighted in each filter, and the recent search highlighted.
+        self.selected, self.recent_position = {}, 0
+        self.focus = SEARCH_BOX
+        # Set when a search starts, until the user moves: the focus goes to the results once they show.
+        self.waiting = False
+        # Called when a source answers, on its thread, while the screen is open.
+        self.listener = None
+        if saved["last"]:
+            self.start(saved["last"])
+
+    @property
+    def query(self):
+        return self.search.query if self.search else ""
+
+    def start(self, query):
+        """Search the lists, Cinemeta and the addons that can search, each on a thread, and remember the search."""
+        main = self.main
+        sources = []
+        if main.movies or main.shows:
+            sources.append(("lists", text(30443), None))
+        sources.append(("cinemeta", "Cinemeta", [(kind, ("search", query)) for kind in ("movie", "series")]))
+        for addon in storage.get_addons():
+            base = stremio.base_url(addon["url"])
+            found = [] if base == cinemeta.BASE else stremio.search_catalogs(addon["manifest"], CATALOG_TYPES)
+            if found:
+                sources.append(("addon:" + base, addon["manifest"]["name"],
+                                [(kind, ("addon", base, kind, catalog_id, False, query)) for kind, catalog_id in found]))
+        current = self.search = search.Search(query, [(key, name) for key, name, _ in sources])
+        self.filter, self.selected = "all", {}
+        self.recent = search.remember(self.recent, query)
+        storage.save_searches(query, self.recent)
+        movies, shows = list(main.movies), list(main.shows)
+        for key, name, requests in sources:
+            if requests is None:
+                work = functools.partial(search.local_matches, movies, shows, query)
+            else:
+                work = functools.partial(self.ask, requests)
+            threading.Thread(target=self.run, args=(current, key, name, work), daemon=True).start()
+
+    def ask(self, requests):
+        """The titles a source finds, for each of its (kind, key), taken in turns."""
+        return self.main.fetch_next(requests, {"items": [], "skips": [0] * len(requests), "more": [True] * len(requests)})
+
+    def run(self, current, key, name, work):
+        try:
+            items, failed = work(), False
+        except Exception as error:
+            # The class of the error only: the address of an addon may hold a key.
+            xbmc.log("Easy Movie: %s did not answer the search: %s" % (name, error.__class__.__name__), xbmc.LOGINFO)
+            items, failed = [], True
+        current.arrived(key, items, failed)
+        if current is self.search:
+            self.changed()
+
+    def changed(self):
+        listener = self.listener
+        if listener is not None:
+            listener()
+
+    def clear(self):
+        """Empty the box. The recent searches stay."""
+        self.search, self.filter, self.selected, self.waiting = None, "all", {}, False
+        storage.save_searches("", self.recent)
+
+    def forget(self, words=None):
+        """Take a recent search off the list, or all of them without words."""
+        self.recent = [item for item in self.recent if words is not None and item != words]
+        storage.save_searches(self.query, self.recent)
+
+    def library_changed(self):
+        """Match the lists again once they changed, as after a movie was removed from the details of a result."""
+        current = self.search
+        if current is None or not any(source["key"] == "lists" for source in current.sources):
+            return
+        current.arrived("lists", search.local_matches(self.main.movies, self.main.shows, current.query))
+        self.changed()
+
+
+class SearchWindow(xbmcgui.WindowXML):
+    """The search screen: the box with the words searched and Clear at the top, the filters of the results on the
+    left, with how many titles each has, or the recent searches while the box is empty, and the posters of the results
+    on the right. It shows the SearchState of the main window, so it opens again as it was left, and the results show
+    as each source answers. A result opens as a poster of the main window does, over this screen, and a title played
+    from it comes back to it. Back closes the screen, with the main window as it was.
+
+    It is a full window, not a dialog, since Kodi does not go to full screen video while a dialog is open."""
+
+    def onInit(self):
+        on_top(xbmcgui.getCurrentWindowId())
+        if getattr(self, "loaded", False):
+            # Back from full screen video: as it was, with the watched marks of what played.
+            self.render(force=True)
+            self.restore_focus()
+            return
+        self.loaded = True
+        self.lock = threading.RLock()
+        self.state = self.main.searches()
+        self.filter_list = self.getControl(SEARCH_FILTERS)
+        self.result_list = self.getControl(SEARCH_RESULTS)
+        # The left column, ("filters", keys) or ("recent", words), and the results shown with their keys.
+        self.column, self.items, self.keys = (None, []), [], []
+        self.grid_position = -1
+        self.state.listener = self.changed
+        self.render(force=True)
+        self.restore_focus()
+        if self.state.search is None and not self.state.recent:
+            # Nothing to show yet: the keyboard opens at once.
+            self.edit()
+
+    def changed(self):
+        """A source answered, on its thread."""
+        self.render()
+
+    # Showing the state
+
+    def render(self, force=False):
+        """Show the state: the box, the left column and the results. force builds the posters again, as after their
+        favorites or watched marks changed."""
+        with self.lock:
+            try:
+                current = self.state.search
+                self.setProperty("query", current.query if current else "")
+                self.setProperty("mode", "results" if current else "recent")
+                if current is None:
+                    self.show_recent(force)
+                else:
+                    self.show_results(current, force)
+            except RuntimeError:
+                # The screen closed meanwhile.
+                pass
+
+    def show_recent(self, force):
+        recent = list(self.state.recent)
+        if force or self.column != ("recent", recent):
+            self.fill_column(("recent", recent), [xbmcgui.ListItem(words) for words in recent], self.state.recent_position)
+        self.show_cards([], force)
+        self.setProperty("searching", "false")
+        self.setProperty("status", text(30444) if recent else "")
+        self.setProperty("message", text(30451 if recent else 30450))
+
+    def show_results(self, current, force):
+        # What has not answered first: a source that answers meanwhile is then in the results, never left out of them
+        # while the search shows as done.
+        pending, failed = current.pending(), current.failed()
+        results = current.results()
+        keys = current.filters()
+        if self.state.filter not in keys:
+            self.state.filter = "all"
+        if force or self.column != ("filters", keys):
+            self.fill_column(("filters", keys), [xbmcgui.ListItem(self.filter_name(current, key)) for key in keys],
+                             keys.index(self.state.filter))
+        for index, key in enumerate(keys):
+            self.filter_list.getListItem(index).setLabel2(self.filter_count(current, key, results))
+        shown = current.shown(self.state.filter, results)
+        self.show_cards(shown, force)
+        self.setProperty("searching", "true" if pending else "false")
+        if pending:
+            status = text(30445, ", ".join(pending))
+        else:
+            status = "  ·  ".join(part for part in (
+                "" if not results else text(30135) if len(results) == 1 else text(30132, len(results)),
+                text(30309, ", ".join(failed)) if failed else "") if part)
+        self.setProperty("status", status)
+        self.setProperty("message", "" if shown else self.empty_message(current, results, pending, failed))
+        if self.state.waiting and self.items and self.getFocusId() != SEARCH_RESULTS:
+            # The first results of a new search take the focus, unless the user moved meanwhile.
+            self.state.waiting = False
+            self.focus_results()
+
+    def filter_name(self, current, key):
+        return text(FILTER_NAMES[key]) if key in FILTER_NAMES else current.source(key)["name"]
+
+    def filter_count(self, current, key, results):
+        """The count of a filter: … while its source has not answered, or any source for the filters of kinds, and –
+        when its source did not answer."""
+        count = current.count(key, results)
+        if key in search.KIND_FILTERS:
+            return "…" if not count and current.pending() else str(count)
+        state = current.source(key)["state"]
+        return "…" if state == search.PENDING else "–" if state == search.FAILED else str(count)
+
+    def empty_message(self, current, results, pending, failed):
+        """Why the filter shows nothing: its source did not answer or has not yet, the search goes on, the other
+        filters have the results, or nothing was found."""
+        filter_key = self.state.filter
+        if filter_key not in search.KIND_FILTERS:
+            source = current.source(filter_key)
+            if source["state"] == search.FAILED:
+                return text(30449, source["name"])
+            return text(30446) if source["state"] == search.PENDING else text(30448, source["name"])
+        if pending:
+            return text(30446)
+        if results:
+            return text(30448, self.filter_name(current, filter_key))
+        return text(30447, current.query) + ("[CR]" + text(30309, ", ".join(failed)) if failed else "")
+
+    def fill_column(self, column, items, position):
+        self.filter_list.reset()
+        self.filter_list.addItems(items)
+        if items:
+            self.filter_list.selectItem(min(max(position, 0), len(items) - 1))
+        self.column = column
+        if not items and self.getFocusId() == SEARCH_FILTERS:
+            self.setFocusId(SEARCH_BOX)
+
+    def show_cards(self, items, force):
+        """Show the posters of the results, keeping the one highlighted in the filter."""
+        keys = [favorite_key(item) for item in items]
+        if not force and keys == self.keys:
+            return
+        favorites = set(storage.get_favorites())
+        watchlist = {item["id"] for item in storage.get_watchlist()}
+        cards = [self.main.card(item, favorites, watchlist) for item in items]
+        self.result_list.reset()
+        self.result_list.addItems(cards)
+        self.items, self.keys = items, keys
+        if items:
+            wanted = self.state.selected.get(self.state.filter)
+            self.grid_position = keys.index(wanted) if wanted in keys else 0
+            self.result_list.selectItem(self.grid_position)
+        elif self.getFocusId() == SEARCH_RESULTS:
+            if not self.focus_column():
+                self.setFocusId(SEARCH_BOX)
+
+    # Focus
+
+    def focus_results(self):
+        if not self.items:
+            return False
+        self.setFocusId(SEARCH_RESULTS)
+        self.grid_position = self.result_list.getSelectedPosition()
+        self.state.focus = SEARCH_RESULTS
+        return True
+
+    def focus_column(self):
+        if not self.column[1]:
+            return False
+        self.setFocusId(SEARCH_FILTERS)
+        self.state.focus = SEARCH_FILTERS
+        return True
+
+    def restore_focus(self):
+        focus = self.state.focus
+        if not (focus == SEARCH_RESULTS and self.focus_results()) and not (focus == SEARCH_FILTERS and self.focus_column()):
+            self.setFocusId(SEARCH_BOX)
+            self.state.focus = SEARCH_BOX
+
+    def keep_selection(self):
+        """Remember the highlighted result of the filter, which stays highlighted as more results arrive."""
+        position = self.result_list.getSelectedPosition()
+        if 0 <= position < len(self.keys):
+            self.state.selected[self.state.filter] = self.keys[position]
+
+    # Keys
+
+    def onAction(self, action):
+        action_id = action.getId()
+        focus = self.getFocusId()
+        if action_id in (ACTION_LEFT, ACTION_RIGHT, ACTION_UP, ACTION_DOWN) + ACTION_BACK:
+            # The user moved: the first results of a search no longer take the focus.
+            self.state.waiting = False
+            self.state.focus = focus
+        if focus == SEARCH_RESULTS:
+            # Left in the first column does not move the selection, so it leads back to the filters.
+            previous, self.grid_position = self.grid_position, self.result_list.getSelectedPosition()
+            self.keep_selection()
+            if action_id == ACTION_LEFT and self.grid_position == previous:
+                self.focus_column()
+                return
+        if action_id in ACTION_BACK:
+            if focus != SEARCH_RESULTS:
+                self.leave()
+            elif not self.focus_column():
+                self.setFocusId(SEARCH_BOX)
+                self.state.focus = SEARCH_BOX
+        elif action_id == ACTION_CONTEXT_MENU:
+            if focus == SEARCH_RESULTS:
+                self.result_menu()
+            elif focus == SEARCH_FILTERS and self.state.search is None:
+                self.recent_menu()
+        elif focus == SEARCH_FILTERS and action_id in (ACTION_UP, ACTION_DOWN):
+            self.follow_column()
+        elif focus == SEARCH_FILTERS and action_id == ACTION_RIGHT:
+            self.focus_results()
+        elif focus in (SEARCH_BOX, SEARCH_CLEAR) and action_id == ACTION_DOWN:
+            if not self.focus_results():
+                self.focus_column()
+
+    def follow_column(self):
+        """Show the results of the highlighted filter, or keep the highlighted recent search."""
+        position = self.filter_list.getSelectedPosition()
+        kind, keys = self.column
+        if kind == "recent":
+            self.state.recent_position = max(position, 0)
+        elif 0 <= position < len(keys) and keys[position] != self.state.filter:
+            self.state.filter = keys[position]
+            self.render()
+
+    def onClick(self, control_id):
+        if control_id == SEARCH_BOX:
+            self.edit()
+        elif control_id == SEARCH_CLEAR:
+            self.clear()
+        elif control_id == SEARCH_FILTERS:
+            kind, keys = self.column
+            position = self.filter_list.getSelectedPosition()
+            if kind == "recent" and 0 <= position < len(keys):
+                self.run(keys[position])
+            elif kind == "filters":
+                self.follow_column()
+                self.focus_results()
+        elif control_id == SEARCH_RESULTS:
+            self.open_result()
+
+    # Actions
+
+    def edit(self):
+        """Type the words to search, starting from those searched. The same words search again only when a source
+        did not answer."""
+        current = self.state.query
+        words = xbmcgui.Dialog().input(text(30044), current).strip()
+        if not words:
+            return
+        if words != current or self.state.search.failed():
+            self.run(words)
+        else:
+            self.focus_results()
+
+    def run(self, words):
+        self.state.start(words)
+        self.state.waiting = True
+        self.render(force=True)
+
+    def clear(self):
+        if self.state.search is not None:
+            self.state.clear()
+            self.render(force=True)
+        self.setFocusId(SEARCH_BOX)
+        self.state.focus = SEARCH_BOX
+
+    def selected_result(self):
+        position = self.result_list.getSelectedPosition()
+        return self.items[position] if 0 <= position < len(self.items) else None
+
+    def open_result(self):
+        """Open a result as the main window does: the details of a title, with its sources, or of a movie or series
+        of the lists. Back from them comes back here, and so does a title played from them, once it stops."""
+        item = self.selected_result()
+        if item is None:
+            return
+        self.keep_selection()
+        self.state.focus = SEARCH_RESULTS
+        if is_title(item):
+            self.main.open_title(item)
+        else:
+            self.main.open_details(item)
+        self.render(force=True)
+
+    def result_menu(self):
+        item = self.selected_result()
+        if item is None:
+            return
+        self.keep_selection()
+        self.main.channel_menu(item)
+        if not is_title(item):
+            # A video renamed or given other details of Cinemeta is matched again.
+            self.state.library_changed()
+        self.render(force=True)
+
+    def recent_menu(self):
+        kind, keys = self.column
+        position = self.filter_list.getSelectedPosition()
+        if kind != "recent" or not 0 <= position < len(keys):
+            return
+        choice = xbmcgui.Dialog().contextmenu([text(30452), text(30453)])
+        if choice < 0:
+            return
+        self.state.forget(keys[position] if choice == 0 else None)
+        self.state.recent_position = min(position, max(len(self.state.recent) - 1, 0))
+        self.render(force=True)
+
+    def leave(self):
+        """Close the screen. It opens again on the results, when there are any."""
+        self.state.listener = None
+        self.state.focus = SEARCH_RESULTS if self.items else SEARCH_BOX
+        self.close()
 
 
 class MovieDetails(xbmcgui.WindowXMLDialog):
@@ -1911,9 +2325,96 @@ class SourcesPanel(xbmcgui.WindowXMLDialog):
             self.close()
 
 
+def load_addon(url, configured=True):
+    """The manifest of an addon, read from its address, or None after telling why it cannot be used. An addon that
+    must be configured first is refused with the address of its configuration page, unless configured is False, for
+    the caller to offer its configuration."""
+    busy(True)
+    try:
+        manifest = stremio.load_manifest(url)
+    except stremio.AddonError:
+        busy(False)
+        xbmcgui.Dialog().ok(TITLE, text(30276))
+        return None
+    except Exception as error:
+        busy(False)
+        xbmcgui.Dialog().ok(TITLE, text(30275, error))
+        return None
+    busy(False)
+    if configured and stremio.needs_configuration(manifest):
+        xbmcgui.Dialog().ok(TITLE, text(30277, manifest["name"], stremio.base_url(url) + "/configure"))
+        return None
+    return manifest
+
+
+def manage_addon(addon):
+    """Update or remove an installed addon. Returns True when it changed."""
+    choice = xbmcgui.Dialog().contextmenu([text(30279), text(30280)])
+    if choice == 0:
+        manifest = load_addon(addon["url"])
+        if manifest:
+            storage.save_addon(addon["url"], manifest)
+            notify(text(30282))
+            return True
+    elif choice == 1 and xbmcgui.Dialog().yesno(TITLE, text(30281, addon["manifest"]["name"]),
+                                                nolabel=text(30040), yeslabel=text(30280)):
+        storage.remove_addon(addon["url"])
+        notify(text(30289))
+        return True
+    return False
+
+
+def page_language():
+    """The language of Kodi as a code for the page of the phone, as pt-BR."""
+    code = xbmc.getLanguage(xbmc.ISO_639_1, True) or "en"
+    # Kodi names Brazilian Portuguese pb, which browsers do not know.
+    if code.split("-")[0] == "pb":
+        code = "pt-" + (code.split("-")[1] if "-" in code else "BR")
+    return code
+
+
+def configure_on_phone(name, configure):
+    """Show the QR code of a page where the phone opens the configuration page of an addon and sends back the install
+    link it gives, which is read and added as Add addon does. Returns the manifest of the addon added, or None."""
+    ip = phonelink.network_ip(xbmc.getInfoLabel("Network.IPAddress"))
+    if not ip:
+        xbmcgui.Dialog().ok(TITLE, text(30433))
+        return None
+    words = {"title": text(30419, name), "open_step": text(30424, name), "open": text(30425),
+             "paste_step": text(30426), "placeholder": "https://…/manifest.json", "send": text(30427),
+             "private": text(30428), "gone": text(30429), "not_addon": text(30276), "not_configured": text(30431),
+             "busy": text(30432), "failed": ADDON.getLocalizedString(30275)}
+    link = phonelink.LinkPage(words, page_language(), configure, lambda url: phonelink.check_link(url, words),
+                              storage.save_addon, ADDON.getLocalizedString(30430))
+    try:
+        link.start()
+    except OSError as error:
+        xbmcgui.Dialog().ok(TITLE, text(30434, error))
+        return None
+    # A new name each time, as Kodi keeps the images it loaded by their path.
+    qr = os.path.join(storage.PROFILE, "qr-%s.png" % uuid.uuid4().hex[:8])
+    try:
+        phonelink.qr_png(link.address(ip), qr)
+        window = PhoneWindow("script-m3u-movies-phone.xml", PATH, "default", "1080i")
+        window.link, window.qr, window.name, window.address = link, qr, name, link.address(ip)
+        window.doModal()
+        del window
+    except OSError as error:
+        xbmcgui.Dialog().ok(TITLE, text(30434, error))
+    finally:
+        link.stop()
+        try:
+            os.remove(qr)
+        except OSError:
+            pass
+    if link.manifest:
+        notify(text(30274, link.manifest["name"]))
+    return link.manifest
+
+
 class AddonsWindow(xbmcgui.WindowXMLDialog):
-    """Stremio addons: Cinemeta, which is built in, and the addons added by their address. Sets changed when an
-    addon was added, updated or removed."""
+    """Stremio addons: Cinemeta, which is built in, and the addons added by their address or from Discover addons.
+    Sets changed when an addon was added, updated or removed."""
 
     def onInit(self):
         self.changed = False
@@ -1950,40 +2451,24 @@ class AddonsWindow(xbmcgui.WindowXMLDialog):
     def onClick(self, control_id):
         if control_id == ADDONS_ADD:
             self.add()
+        elif control_id == ADDONS_DISCOVER:
+            self.discover()
         elif control_id == ADDONS_CLOSE:
             self.close()
         elif control_id == ADDONS_LIST:
             position = self.list_control.getSelectedPosition()
             if position == 0:
                 xbmcgui.Dialog().ok(TITLE, text(30283))
-            elif 0 < position <= len(self.addons):
-                self.addon_menu(self.addons[position - 1])
-
-    def load(self, url):
-        """The manifest of an addon, or None after telling why it cannot be used."""
-        busy(True)
-        try:
-            manifest = stremio.load_manifest(url)
-        except stremio.AddonError:
-            busy(False)
-            xbmcgui.Dialog().ok(TITLE, text(30276))
-            return None
-        except Exception as error:
-            busy(False)
-            xbmcgui.Dialog().ok(TITLE, text(30275, error))
-            return None
-        busy(False)
-        if stremio.needs_configuration(manifest):
-            xbmcgui.Dialog().ok(TITLE, text(30277, manifest["name"], stremio.base_url(url) + "/configure"))
-            return None
-        return manifest
+            elif 0 < position <= len(self.addons) and manage_addon(self.addons[position - 1]):
+                self.changed = True
+                self.populate()
 
     def add(self):
         address = xbmcgui.Dialog().input(text(30273), "https://").strip()
         if len(address) < 12:
             return
         url = stremio.manifest_url(address)
-        manifest = self.load(url)
+        manifest = load_addon(url)
         if manifest:
             storage.save_addon(url, manifest)
             notify(text(30274, manifest["name"]))
@@ -1993,21 +2478,220 @@ class AddonsWindow(xbmcgui.WindowXMLDialog):
                                                   if addon["manifest"]["id"] == manifest["id"]))
             self.setFocusId(ADDONS_LIST)
 
-    def addon_menu(self, addon):
-        choice = xbmcgui.Dialog().contextmenu([text(30279), text(30280)])
-        if choice == 0:
-            manifest = self.load(addon["url"])
-            if manifest:
-                storage.save_addon(addon["url"], manifest)
-                notify(text(30282))
-                self.changed = True
-                self.populate()
-        elif choice == 1 and xbmcgui.Dialog().yesno(TITLE, text(30281, addon["manifest"]["name"]),
-                                                    nolabel=text(30040), yeslabel=text(30280)):
-            storage.remove_addon(addon["url"])
-            notify(text(30289))
+    def discover(self):
+        window = DiscoverWindow("script-m3u-movies-discover.xml", PATH, "default", "1080i")
+        window.doModal()
+        changed = window.changed
+        del window
+        if changed:
             self.changed = True
             self.populate()
+
+
+class DiscoverWindow(xbmcgui.WindowXMLDialog):
+    """The addons of stremio-addons.net whose catalogs or sources Easy Movie uses, the most starred first, read from
+    its API and saved for a day (see community.py). OK on one installs it as Add addon does, or shows the QR code of
+    the page where the phone configures it, for one that must be configured on its site first. An installed addon
+    shows a green check, and OK updates or removes it. Sets changed when an addon was added, updated or removed."""
+
+    def onInit(self):
+        self.changed = self.closed = False
+        self.lock = threading.Lock()
+        self.saved, self.error, self.search_words, self.show = None, None, "", 0
+        self.shown = []
+        self.list_control = self.getControl(DISCOVER_LIST)
+        self.update_buttons()
+        self.getControl(DISCOVER_EMPTY).setLabel(text(30405))
+        self.setProperty("status", text(30435))
+        threading.Thread(target=self.load, daemon=True).start()
+
+    def load(self):
+        try:
+            saved, error = community.load(COMMUNITY_FILE)
+        except Exception as failure:
+            saved, error = None, str(failure) or failure.__class__.__name__
+        if self.closed:
+            return
+        self.saved, self.error = saved, error
+        try:
+            # Once the addons show, they take the focus from Search and Show, where it waited.
+            moved = self.focus() not in (DISCOVER_SEARCH, DISCOVER_SHOW, 0)
+            self.populate()
+            if self.shown and not moved:
+                self.setFocusId(DISCOVER_LIST)
+        except RuntimeError:
+            # The window closed meanwhile.
+            pass
+
+    def focus(self):
+        try:
+            return self.getFocusId()
+        except RuntimeError:
+            return 0
+
+    def update_buttons(self):
+        self.getControl(DISCOVER_SEARCH).setLabel(text(30402, self.search_words) if self.search_words else text(30401))
+        self.getControl(DISCOVER_SHOW).setLabel(text(30403, text(SHOW_FILTERS[self.show][1])))
+
+    def populate(self, keep=False):
+        """List the addons that match the search and Show. keep keeps the one highlighted."""
+        with self.lock:
+            kind = SHOW_FILTERS[self.show][0]
+            addons = self.saved["addons"] if self.saved else []
+            selected = self.list_control.getSelectedPosition() if keep else 0
+            self.shown = [item for item in addons if (not kind or kind in item["gives"])
+                          and community.matches(item, self.search_words)]
+            installed = storage.get_addons()
+            self.list_control.reset()
+            self.list_control.addItems([self.list_item(item, installed) for item in self.shown])
+            if self.shown:
+                self.list_control.selectItem(min(max(selected, 0), len(self.shown) - 1))
+            if self.saved:
+                empty = "" if self.shown else text(30413)
+            else:
+                empty = text(30406, self.error) if self.error else text(30405)
+            self.getControl(DISCOVER_EMPTY).setLabel(empty)
+            self.setProperty("summary", text(30407, len(self.shown)) if self.saved else "")
+            if self.saved and self.error:
+                day = time.strftime(xbmc.getRegion("dateshort") or "%d/%m/%Y", time.localtime(self.saved["time"]))
+                self.setProperty("status", text(30414, self.error, day))
+            if not self.shown and self.focus() == DISCOVER_LIST:
+                self.setFocusId(DISCOVER_SEARCH)
+
+    def list_item(self, item, installed):
+        resources = [text(RESOURCE_NAMES[name]) for name in item["resources"] if name in RESOURCE_NAMES]
+        types = [type_name(kind) for kind in item["types"]]
+        entry = xbmcgui.ListItem(item["name"], item["description"])
+        entry.setProperty("logo", item["logo"])
+        entry.setProperty("stars", str(item["stars"]))
+        entry.setProperty("gives", "  ·  ".join(part for part in (", ".join(resources), ", ".join(types)) if part))
+        state = "installed" if community.installed(item, installed) else \
+            "required" if item["required"] else "configurable" if item["configure"] else ""
+        entry.setProperty("state", state)
+        entry.setProperty("status", text({"installed": 30410, "required": 30411, "configurable": 30412}[state]) if state else "")
+        return entry
+
+    def onAction(self, action):
+        if action.getId() in ACTION_BACK:
+            self.closed = True
+            self.close()
+
+    def onClick(self, control_id):
+        if control_id == DISCOVER_LIST:
+            position = self.list_control.getSelectedPosition()
+            if 0 <= position < len(self.shown):
+                self.choose(self.shown[position])
+        elif control_id == DISCOVER_SEARCH:
+            words = xbmcgui.Dialog().input(text(30401), self.search_words).strip()
+            if words != self.search_words:
+                self.search_words = words
+                self.update_buttons()
+                self.populate()
+        elif control_id == DISCOVER_SHOW:
+            self.show = (self.show + 1) % len(SHOW_FILTERS)
+            self.update_buttons()
+            self.populate()
+        elif control_id == DISCOVER_CLOSE:
+            self.closed = True
+            self.close()
+
+    def choose(self, item):
+        addon = community.installed(item, storage.get_addons())
+        if addon:
+            if manage_addon(addon):
+                self.changed = True
+                self.populate(keep=True)
+            return
+        dialog = xbmcgui.Dialog()
+        about = community.short(item["description"]) or item["name"]
+        if item["required"]:
+            if dialog.yesno(item["name"], about + "[CR][CR]" + text(30417), nolabel=text(30040), yeslabel=text(30416)):
+                self.configure(item)
+        elif item["configure"]:
+            answer = dialog.yesnocustom(item["name"], about + "[CR][CR]" + text(30418), customlabel=text(30416),
+                                        nolabel=text(30040), yeslabel=text(30415))
+            if answer == 1:
+                self.install(item)
+            elif answer == 2:
+                self.configure(item)
+        elif dialog.yesno(item["name"], about, nolabel=text(30040), yeslabel=text(30415)):
+            self.install(item)
+
+    def install(self, item):
+        """Add an addon by its address, as Add addon does."""
+        url = stremio.manifest_url(item["url"])
+        manifest = load_addon(url, configured=False)
+        if not manifest:
+            return
+        if stremio.needs_configuration(manifest):
+            # It asks for a configuration since the site read it.
+            if item["configure"] and xbmcgui.Dialog().yesno(item["name"], text(30417), nolabel=text(30040),
+                                                            yeslabel=text(30416)):
+                self.configure(item)
+            elif not item["configure"]:
+                xbmcgui.Dialog().ok(TITLE, text(30277, manifest["name"], stremio.base_url(url) + "/configure"))
+            return
+        storage.save_addon(url, manifest)
+        notify(text(30274, manifest["name"]))
+        self.changed = True
+        self.populate(keep=True)
+
+    def configure(self, item):
+        if configure_on_phone(item["name"], item["configure"]):
+            self.changed = True
+            self.populate(keep=True)
+
+
+class PhoneWindow(xbmcgui.WindowXMLDialog):
+    """The QR code of the page where the phone sends the install link of an addon, with the steps and what the phone
+    did. Closes by itself a moment after the addon was added."""
+
+    def onInit(self):
+        self.closed = False
+        self.setProperty("title", text(30419, self.name))
+        self.setProperty("qr", self.qr)
+        self.setProperty("steps", text(30420, self.name))
+        self.setProperty("address", self.address)
+        self.show_state()
+        self.setFocusId(PHONE_CANCEL)
+        threading.Thread(target=self.follow, daemon=True).start()
+
+    def follow(self):
+        monitor = xbmc.Monitor()
+        while not self.closed and not monitor.abortRequested():
+            if not self.link.changed.wait(0.5):
+                continue
+            self.link.changed.clear()
+            if self.show_state():
+                monitor.waitForAbort(PHONE_DONE_SECONDS)
+                if not self.closed:
+                    self.closed = True
+                    self.close()
+                return
+
+    def show_state(self):
+        """Show what the phone did. Returns True once the addon was added."""
+        with self.link.lock:
+            state, reason, manifest = self.link.state, self.link.reason, self.link.manifest
+        if state == "added" and manifest:
+            status = text(30274, manifest["name"])
+        elif state == "failed":
+            status = reason
+        else:
+            status = text({"opened": 30422, "checking": 30423}.get(state, 30421))
+        self.setProperty("state", state)
+        self.setProperty("status", status)
+        return state == "added"
+
+    def onAction(self, action):
+        if action.getId() in ACTION_BACK:
+            self.closed = True
+            self.close()
+
+    def onClick(self, control_id):
+        if control_id == PHONE_CANCEL:
+            self.closed = True
+            self.close()
 
 
 class ListManager(xbmcgui.WindowXMLDialog):
@@ -2747,10 +3431,36 @@ class RepoManager(xbmcgui.WindowXMLDialog):
             self.on_change()
 
 
+def on_top(window_id):
+    """Note that window_id, a full window of Easy Movie, is the one on top of the others of Easy Movie."""
+    xbmcgui.Window(10000).setProperty(movies_menu.WINDOW_PROPERTY, str(window_id))
+
+
+def show_again(home):
+    """When Easy Movie is already open, show it rather than open a second one over it, as Kodi would. It stays open
+    behind the home screen after the Home key, which leaves its windows waiting. Whether it was open."""
+    if home.getProperty(movies_menu.RUNNING_PROPERTY) != "open":
+        return False
+    if not home.getProperty(movies_menu.WINDOW_PROPERTY):
+        # Still opening, as when OK was pressed twice on its tile.
+        return True
+    try:
+        window_id = int(home.getProperty(movies_menu.WINDOW_PROPERTY))
+        # Raises when no window has that id: what was left by an Easy Movie that ended without clearing it.
+        xbmcgui.Window(window_id)
+    except Exception:
+        return False
+    if xbmcgui.getCurrentWindowId() != window_id:
+        xbmc.executebuiltin("ActivateWindow(%d)" % window_id)
+    return True
+
+
 def run(arguments=()):
     """Open the catalog. The argument "series" opens it on the series."""
-    # Tells the Movies menu service that Easy Movie is already on screen.
     home = xbmcgui.Window(10000)
+    if show_again(home):
+        return
+    # Tells the Movies menu service that Easy Movie is already on screen.
     home.setProperty(movies_menu.RUNNING_PROPERTY, "open")
     # Sync playback to display left on by the speed of a playback whose end was missed.
     controls.restore_leftover()
@@ -2761,3 +3471,4 @@ def run(arguments=()):
         del window
     finally:
         home.clearProperty(movies_menu.RUNNING_PROPERTY)
+        home.clearProperty(movies_menu.WINDOW_PROPERTY)

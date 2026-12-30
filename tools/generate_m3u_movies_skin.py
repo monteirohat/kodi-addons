@@ -13,7 +13,6 @@ GREEN = "FF3DD68C"
 favorite = "String.IsEqual(ListItem.Property(favorite),true)"
 watched = "String.IsEqual(ListItem.Property(watched),true)"
 downloaded = "!String.IsEmpty(Window.Property(downloaded))"
-catalog_focus = has(300)
 
 
 def poster_item(title_color, detail_color, scroll=False):
@@ -30,14 +29,16 @@ def poster():
             image(18, 19, 32, 32, "eye.png", ACCENT, watched)]
 
 
-def catalog():
-    return f"""<!-- Movie posters. Left in the first column returns to the groups, handled in gui.py. -->
-<control type="panel" id="300">
+def catalog(control_id=300, onup=100, comment="Movie posters. Left in the first column returns to the groups, handled in gui.py."):
+    """Six posters a row, two rows on the screen, with the title and detail line of each."""
+    focus = has(control_id)
+    return f"""<!-- {comment} -->
+<control type="panel" id="{control_id}">
   <left>600</left>
   <top>220</top>
   <width>1260</width>
   <height>816</height>
-  <onup>100</onup>
+  <onup>{onup}</onup>
   <onleft>noop</onleft>
   <onright>noop</onright>
   <orientation>vertical</orientation>
@@ -46,7 +47,7 @@ def catalog():
 {join(*poster(), *poster_item(TEXT2, TEXT3), spaces=4)}
   </itemlayout>
   <focusedlayout width="210" height="408">
-{join(panel(1, 2, 208, 304, FOCUS, catalog_focus), panel(1, 2, 208, 304, RAISED, "!" + catalog_focus),
+{join(panel(1, 2, 208, 304, FOCUS, focus), panel(1, 2, 208, 304, RAISED, "!" + focus),
       *poster(), *poster_item(TEXT, TEXT2, scroll=True), spaces=4)}
   </focusedlayout>
 </control>"""
@@ -90,7 +91,7 @@ def place_line(left, top, width, prop, color, font="font13"):
 
 
 def details_button(control_id, left, onleft, onright, string_id, focus_color, focus_text, top=840, width=270, ondown="noop",
-                   condition=None):
+                   condition=None, height=76):
     """A button of a details window. Without onleft and onright, a grouplist places it and moves between its buttons."""
     label_text = f"\n  <label>$ADDON[{ADDON_ID} {string_id}]</label>" if string_id else ""
     sides = f"\n  <onleft>{onleft}</onleft>\n  <onright>{onright}</onright>" if onleft else ""
@@ -98,7 +99,7 @@ def details_button(control_id, left, onleft, onright, string_id, focus_color, fo
   <left>{left}</left>
   <top>{top}</top>
   <width>{width}</width>
-  <height>76</height>
+  <height>{height}</height>
   <onup>noop</onup>
   <ondown>{ondown}</ondown>{sides}
   <font>font13</font>
@@ -569,6 +570,188 @@ def downloads_screen():
         spaces=0)
 
 
+def discover_screen():
+    """The addons of stremio-addons.net: Search, Show and Close at the top, and the addons below, each with its logo,
+    stars, description, what it gives and whether it is installed or must be configured first."""
+    focus = has(100)
+    # The list leaves room on its right for the scroll bar.
+    width = 1456
+    state = lambda name: "String.IsEqual(ListItem.Property(state),%s)" % name
+    no_logo = "String.IsEmpty(ListItem.Property(logo))"
+
+    def item(name, detail, third, tile, focused, condition=None):
+        status = lambda color, when: label(width - 308, 84, 284, 36, "$INFO[ListItem.Property(status)]", "font12", color,
+                                           skin.both(condition, when))
+        return [panel(16, 16, 96, 96, tile, condition),
+                image(36, 36, 56, 56, "puzzle.png", detail, skin.both(condition, no_logo)),
+                image(20, 20, 88, 88, "$INFO[ListItem.Property(logo)]", None, skin.both(condition, "!" + no_logo), keep=True,
+                      fallback="puzzle.png"),
+                label(132, 10, width - 340, 44, "$INFO[ListItem.Label]", "font13", name, condition),
+                image(width - 176, 19, 26, 26, "star.png", ON_FOCUS if focused else STAR, condition),
+                label(width - 140, 10, 116, 44, "$INFO[ListItem.Property(stars)]", "font12", detail, condition),
+                label(132, 50, width - 156, 36, "$INFO[ListItem.Label2]", "font12", detail, condition, scroll=focused),
+                label(132, 84, width - 480, 36, "$INFO[ListItem.Property(gives)]", "font12", third, condition),
+                image(width - 344, 88, 28, 28, "check.png", ON_FOCUS if focused else GREEN, skin.both(condition, state("installed"))),
+                status(ON_FOCUS if focused else GREEN, state("installed")),
+                status(ON_FOCUS if focused else STAR, state("required")),
+                status(ON_FOCUS2 if focused else TEXT2, state("configurable"))]
+
+    addons = f"""<control type="list" id="100">
+  <left>220</left>
+  <top>310</top>
+  <width>{width}</width>
+  <height>640</height>
+  <onup>201</onup>
+  <onleft>noop</onleft>
+  <onright>noop</onright>
+  <pagecontrol>110</pagecontrol>
+  <scrolltime>120</scrolltime>
+  <itemlayout height="128">
+{join(panel(0, 2, width, 124, RAISED), *item(TEXT, TEXT2, TEXT3, SURFACE, False), spaces=4)}
+  </itemlayout>
+  <focusedlayout height="128">
+{join(panel(0, 2, width, 124, FOCUS, focus), panel(0, 2, width, 124, RAISED, "!" + focus),
+      *item(ON_FOCUS, ON_FOCUS2, ON_FOCUS2, SURFACE, True, focus), *item(TEXT, TEXT2, TEXT3, SURFACE, False, "!" + focus), spaces=4)}
+  </focusedlayout>
+</control>"""
+    button = lambda control_id, left, width, onleft, onright, string_id: details_button(
+        control_id, left, onleft, onright, string_id, FOCUS, ON_FOCUS, top=214, width=width, ondown="100")
+    return join(
+        image(0, 0, 1920, 1080, "white.png", "D9000000"),
+        panel(180, 60, 1560, 960, SURFACE),
+        image(220, 96, 56, 56, "puzzle.png", ACCENT),
+        label(298, 94, 900, 60, f"$ADDON[{ADDON_ID} 30400]", "font32_title", TEXT),
+        label(1200, 94, 500, 60, "$INFO[Window.Property(summary)]", "font12", TEXT2, align="right"),
+        label(220, 160, 1480, 40, "$INFO[Window.Property(status)]", "font12", TEXT2),
+        "<!-- The labels of Search and Show are set from Python, with the search and the filter in use. -->",
+        button(201, 220, 480, 203, 202, 30401),
+        button(202, 716, 480, 201, 203, 30404),
+        button(203, 1212, 488, 202, 201, 30063),
+        label(260, 480, 1400, 200, "", "font13", TEXT2, align="center", center=False, control_id=300, wrap=True),
+        addons,
+        scrollbar(110, 220 + width + 16, 310, 640, 100),
+        "<!-- The credit the terms of stremio-addons.net ask for. -->",
+        label(220, 964, 1480, 40, f"$ADDON[{ADDON_ID} 30408]", "font12", TEXT3),
+        spaces=0)
+
+
+def phone_screen():
+    """The QR code of the page where a phone sends the install link of an addon configured on its site, with the steps,
+    the address of the page and what the phone did, in green once the addon is added and in red when its link failed."""
+    state = lambda name: "String.IsEqual(Window.Property(state),%s)" % name
+    status = lambda color, condition: label(880, 664, 670, 130, "$INFO[Window.Property(status)]", "font12", color, condition,
+                                            center=False, wrap=True)
+    return join(
+        image(0, 0, 1920, 1080, "white.png", "D9000000"),
+        panel(330, 150, 1260, 780, SURFACE),
+        image(370, 186, 56, 56, "puzzle.png", ACCENT),
+        label(448, 184, 1100, 60, "$INFO[Window.Property(title)]", "font32_title", TEXT),
+        "<!-- The QR code is black on white, with a white margin of its own. -->",
+        image(370, 270, 460, 460, "$INFO[Window.Property(qr)]", keep=True),
+        textbox(880, 270, 670, 340, "$INFO[Window.Property(steps)]", "font13", TEXT),
+        label(880, 614, 670, 44, "$INFO[Window.Property(address)]", "font13", ACCENT),
+        status(TEXT2, f"![{state('failed')} | {state('added')}]"),
+        status(DANGER, state("failed")),
+        status(GREEN, state("added")),
+        details_button(201, 880, "noop", "noop", 30040, FOCUS, ON_FOCUS, top=816, width=300),
+        spaces=0)
+
+
+def spinner(left, top, size, condition):
+    """The spinner of something loading, turning while condition holds."""
+    return f"""<control type="image">
+  <left>{left}</left>
+  <top>{top}</top>
+  <width>{size}</width>
+  <height>{size}</height>
+  <texture colordiffuse="{ACCENT}">spinner.png</texture>
+  <animation effect="rotate" end="-360" center="auto" time="900" loop="true" reversible="false" condition="true">Conditional</animation>
+  <visible>{condition}</visible>
+</control>"""
+
+
+def search_screen():
+    """The search: the box with the words searched and Clear at the top, the filters of the results on the left, or the
+    recent searches while the box is empty, with what the search is doing above them, and the posters of the results
+    on the right, as in the main screen. gui.py sets Window.Property(query), mode (results or recent), searching,
+    status and message."""
+    box_focus = has(201)
+    empty = "String.IsEmpty(Window.Property(query))"
+    typed = "!" + empty
+    searching = "String.IsEqual(Window.Property(searching),true)"
+    recent = "String.IsEqual(Window.Property(mode),recent)"
+    box = """<!-- OK opens the keyboard with the words searched. Down goes to the results, or to the column without them, in gui.py. -->
+<control type="button" id="201">
+  <left>40</left>
+  <top>110</top>
+  <width>1580</width>
+  <height>88</height>
+  <onup>noop</onup>
+  <ondown>noop</ondown>
+  <onleft>noop</onleft>
+  <onright>202</onright>
+  <texturefocus border="16" colordiffuse="{focus}">panel.png</texturefocus>
+  <texturenofocus border="16" colordiffuse="{raised}">panel.png</texturenofocus>
+  <label></label>
+</control>""".format(focus=FOCUS, raised=RAISED)
+    words = lambda color, condition: label(148, 110, 1440, 88, "$INFO[Window.Property(query)]", "font32_title", color, condition)
+    hint = lambda condition, string_id: label(68, 958, 472, 72, f"$ADDON[{ADDON_ID} {string_id}]", "font12", TEXT3, condition,
+                                               center=False, wrap=True)
+    filters_focus = has(300)
+    filter_name = lambda color, condition=None, scroll=False: skin.group_name(color, condition, scroll)
+    filters = f"""<!-- Filters of the results, with their counts, or the recent searches. Right goes to the results, in gui.py. -->
+<control type="list" id="300">
+  <left>50</left>
+  <top>266</top>
+  <width>500</width>
+  <height>680</height>
+  <onup>201</onup>
+  <onleft>noop</onleft>
+  <onright>noop</onright>
+  <scrolltime>120</scrolltime>
+  <itemlayout height="68">
+{join(filter_name(TEXT2), skin.group_count(TEXT3), spaces=4)}
+  </itemlayout>
+  <focusedlayout height="68">
+{join(panel(0, 2, 500, 64, FOCUS, filters_focus), panel(0, 2, 500, 64, RAISED, "!" + filters_focus),
+      image(10, 20, 5, 28, "white.png", ACCENT, "!" + filters_focus),
+      filter_name(ON_FOCUS, filters_focus, True), filter_name(TEXT, "!" + filters_focus),
+      skin.group_count(ON_FOCUS2, filters_focus), skin.group_count(TEXT2, "!" + filters_focus), spaces=4)}
+  </focusedlayout>
+</control>"""
+    no_results = "Integer.IsEqual(Container(500).NumItems,0)"
+    return join(
+        image(0, 0, 1920, 1080, "white.png", BG),
+        image(56, 30, 56, 56, "search.png", ACCENT),
+        label(128, 28, 900, 60, f"$ADDON[{ADDON_ID} 30002]", "font32_title", TEXT),
+        label(1360, 28, 500, 60, "$INFO[System.Time]", "font32_title", TEXT2, align="right"),
+        box,
+        image(72, 128, 52, 52, "search.png", ON_FOCUS, box_focus),
+        image(72, 128, 52, 52, "search.png", TEXT2, "!" + box_focus),
+        words(ON_FOCUS, skin.both(typed, box_focus)),
+        words(TEXT, skin.both(typed, "!" + box_focus)),
+        label(148, 110, 1440, 88, f"$ADDON[{ADDON_ID} 30440]", "font13", ON_FOCUS2, skin.both(empty, box_focus)),
+        label(148, 110, 1440, 88, f"$ADDON[{ADDON_ID} 30440]", "font13", TEXT3, skin.both(empty, "!" + box_focus)),
+        details_button(202, 1636, 201, "noop", 30441, FOCUS, ON_FOCUS, top=110, width=244, height=88),
+        "<!-- What the search is doing, or the heading of the recent searches -->",
+        spinner(44, 212, 32, searching),
+        label(88, 206, 472, 44, "$INFO[Window.Property(status)]", "font12", TEXT2, searching, scroll=True),
+        label(44, 206, 516, 44, "$INFO[Window.Property(status)]", "font12", TEXT2, "!" + searching + " + !" + recent),
+        label(44, 206, 516, 44, "$INFO[Window.Property(status)]", "font12", ACCENT, recent),
+        panel(40, 256, 520, 784, SURFACE),
+        filters,
+        "<!-- What the keys do where the focus is -->",
+        hint(has(500), 30454),
+        hint(filters_focus + " + " + recent, 30455),
+        hint(filters_focus + " + !" + recent, 30456),
+        hint(f"[{box_focus} | {has(202)}]", 30457),
+        panel(580, 212, 1300, 828, SURFACE),
+        spinner(1202, 330, 56, searching + " + " + no_results),
+        label(620, 410, 1220, 300, "$INFO[Window.Property(message)]", "font13", TEXT2, align="center", center=False, wrap=True),
+        catalog(500, 201, "Results. Left in the first column returns to the filters, handled in gui.py."),
+        spaces=0)
+
+
 def scrollbar(control_id, left, top, height, list_id):
     """A thin scroll bar next to a list, which shows how far down the list is and how much of it fits. It shows only
     when the list does not fit, and the remote never reaches it: the list moves it."""
@@ -604,7 +787,14 @@ def main():
              skin.button(205, 832, 256, 204, 202, 30001), skin.button(202, 1103, 256, 205, 203, 30062),
              skin.button(203, 1374, 256, 202, 201, 30063)], width=1400),
         "script-m3u-movies-addons.xml": skin.manager("Modal Stremio addons opened from the addons icon.", "puzzle.png", 30270, "puzzle.png",
-            [skin.button(201, 440, 512, 203, 203, 30272), skin.button(203, 968, 512, 201, 201, 30063)], logos=True),
+            [skin.button(202, 440, 336, 203, 201, 30400), skin.button(201, 792, 336, 202, 203, 30272),
+             skin.button(203, 1144, 336, 201, 202, 30063)], logos=True),
+        "script-m3u-movies-discover.xml": window("Modal addons of stremio-addons.net, opened from Discover addons in Addons.", 201,
+                                                 discover_screen(), always=False),
+        "script-m3u-movies-phone.xml": window("Modal QR code of the page where a phone sends the link of an addon configured on its site.",
+                                              201, phone_screen(), always=True),
+        "script-m3u-movies-search.xml": window("Search screen opened from the magnifier of the toolbar: the box, the filters and the results.",
+                                               201, search_screen()),
         "script-m3u-movies-repos.xml": skin.manager("Modal GitHub repository manager opened from the list manager.", "search.png", 30075, "search.png",
             [skin.button(201, 440, 512, 203, 203, 30076), skin.button(203, 968, 512, 201, 201, 30063)]),
     }

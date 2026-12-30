@@ -11,7 +11,7 @@ import uuid
 import xbmcaddon
 import xbmcvfs
 
-from resources.lib import folders, github, m3u
+from resources.lib import folders, github, m3u, stremio
 
 
 ADDON = xbmcaddon.Addon()
@@ -28,6 +28,8 @@ ADDONS_FILE = os.path.join(PROFILE, "addons.json")
 ADDED_FILE = os.path.join(PROFILE, "added.json")
 # The catalog title each downloaded video belongs to, by its path: {path: {kind, id, name, poster, year, season, episode}}.
 ORIGINS_FILE = os.path.join(PROFILE, "origins.json")
+# The last search and the recent searches: {"last": words, "recent": [words, newest first]}.
+SEARCHES_FILE = os.path.join(PROFILE, "searches.json")
 # Share of a movie or episode after which it counts as watched.
 WATCHED_AT = 0.9
 # Tags found only in the playlist of a single stream, not in a list of channels.
@@ -240,9 +242,27 @@ def toggle_watchlist(kind, meta):
     return added
 
 
+def get_searches():
+    """The words of the last search, empty after Clear, and the recent searches, newest first."""
+    saved = read_json(SEARCHES_FILE, {})
+    if not isinstance(saved, dict):
+        saved = {}
+    last = saved.get("last") if isinstance(saved.get("last"), str) else ""
+    recent = [words for words in saved.get("recent") or [] if isinstance(words, str) and words.strip()]
+    return {"last": last, "recent": recent}
+
+
+def save_searches(last, recent):
+    write_json(SEARCHES_FILE, {"last": last, "recent": recent})
+
+
 def get_addons():
     """Stremio addons added by the user, in the order added, with their manifest address and manifest."""
-    return read_json(ADDONS_FILE, [])
+    addons = read_json(ADDONS_FILE, [])
+    for addon in addons:
+        # Also for addons added before their names lost emoji and flags.
+        addon["manifest"]["name"] = stremio.addon_name(addon["manifest"])
+    return addons
 
 
 def save_addon(url, manifest):
