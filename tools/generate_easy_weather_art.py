@@ -121,9 +121,10 @@ def fog(d, p):
 
 
 def drizzle(d, p):
+    # Small drops, so it reads as water: round dots under a cloud were taken for snow or hail.
     high_cloud(d, p)
-    for cx, cy in ((40, 98), (64, 110), (88, 98), (52, 122), (76, 122)):
-        dot(d, p, cx, cy, 5.5)
+    for cx, cy in ((42, 106), (66, 118), (90, 106)):
+        drop(d, p, cx, cy, 7)
 
 
 def rain(d, p):
