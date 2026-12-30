@@ -28,6 +28,14 @@ msgctxt "#30005"
 msgid "Assistant"
 msgstr ""
 
+msgctxt "#30006"
+msgid "AI assistants"
+msgstr ""
+
+msgctxt "#30007"
+msgid "Siri"
+msgstr ""
+
 msgctxt "#30010"
 msgid "On"
 msgstr ""
@@ -169,7 +177,7 @@ msgid "The last calls of the assistant, the latest first"
 msgstr ""
 
 msgctxt "#30060"
-msgid "[B]Claude Code, on a computer of this network[/B][CR]Turn Easy AI on, choose Show key in Status and run in a terminal:[CR]claude mcp add --transport http kodi <private address>[CR][CR][B]Claude Desktop[/B][CR]In Settings, Developer, Edit config, add a server whose command is:[CR]npx -y mcp-remote <private address> --allow-http[CR][CR][B]ChatGPT and claude.ai[/B][CR]They run on the internet and only reach addresses of the internet, with HTTPS. That needs a tunnel to this device, which Easy AI does not set up: anyone with the private address could then control it.[CR][CR]The address on this network is {0}. An assistant that uses it, without the key, must send the key in the header Authorization: Bearer <key>."
+msgid "[B]On this TV[/B][CR]Assistant talks to Claude Code, Codex or Antigravity, with your own account, set up in AI assistants. Siri asks them by voice from an iPhone.[CR][CR][B]Claude Code, on a computer of this network[/B][CR]Turn Easy AI on, choose Show key in Status and run in a terminal:[CR]claude mcp add --transport http kodi <private address>[CR][CR][B]Claude Desktop[/B][CR]In Settings, Developer, Edit config, add a server whose command is:[CR]npx -y mcp-remote <private address> --allow-http[CR][CR][B]ChatGPT and claude.ai[/B][CR]They run on the internet and only reach addresses of the internet, with HTTPS. That needs a tunnel to this device, which Easy AI does not set up: anyone with the private address could then control it.[CR][CR]The address on this network is {0}. An assistant that uses it, without the key, must send the key in the header Authorization: Bearer <key>."
 msgstr ""
 
 msgctxt "#30061"
@@ -210,4 +218,496 @@ msgstr ""
 
 msgctxt "#30202"
 msgid "The assistant server could not start: {0}"
+msgstr ""
+
+msgctxt "#30300"
+msgid "{0} is not signed in. Sign in again in AI assistants."
+msgstr ""
+
+msgctxt "#30301"
+msgid "{0} could not answer: {1}"
+msgstr ""
+
+msgctxt "#30302"
+msgid "{0} stopped ({1})."
+msgstr ""
+
+msgctxt "#30303"
+msgid "Stopped after 10 minutes."
+msgstr ""
+
+msgctxt "#30304"
+msgid "Stopped."
+msgstr ""
+
+msgctxt "#30305"
+msgid "{0} ended without an answer."
+msgstr ""
+
+msgctxt "#30306"
+msgid "{0} could not start: {1}"
+msgstr ""
+
+msgctxt "#30307"
+msgid "Easy AI is off. Turn it on in the window of Easy AI to ask the assistant."
+msgstr ""
+
+msgctxt "#30308"
+msgid "No assistant is ready. In Easy AI, install one in AI assistants and sign in."
+msgstr ""
+
+msgctxt "#30309"
+msgid "The assistant is still answering another question. Ask again in a moment."
+msgstr ""
+
+msgctxt "#30310"
+msgid "Say what you want to ask."
+msgstr ""
+
+msgctxt "#30311"
+msgid "Signed in to {0}"
+msgstr ""
+
+msgctxt "#30312"
+msgid "{0} {1} installed"
+msgstr ""
+
+msgctxt "#30313"
+msgid "{0} is up to date ({1})"
+msgstr ""
+
+msgctxt "#30314"
+msgid "{0} could not be installed: {1}"
+msgstr ""
+
+msgctxt "#30315"
+msgid "there is not enough free space"
+msgstr ""
+
+msgctxt "#30316"
+msgid "its maker could not be reached"
+msgstr ""
+
+msgctxt "#30317"
+msgid "the download did not match its checksum"
+msgstr ""
+
+msgctxt "#30318"
+msgid "it does not run on this device"
+msgstr ""
+
+msgctxt "#30319"
+msgid "it did not set itself up"
+msgstr ""
+
+msgctxt "#30320"
+msgid "The sign-in did not finish: {0}."
+msgstr ""
+
+msgctxt "#30321"
+msgid "Signed out of {0}"
+msgstr ""
+
+msgctxt "#30400"
+msgid "Sign in to {name}"
+msgstr ""
+
+msgctxt "#30401"
+msgid "Sign in with your {account} account."
+msgstr ""
+
+msgctxt "#30402"
+msgid "Open the sign-in page"
+msgstr ""
+
+msgctxt "#30403"
+msgid "That page then shows a code. Copy it and paste it here:"
+msgstr ""
+
+msgctxt "#30404"
+msgid "Code"
+msgstr ""
+
+msgctxt "#30405"
+msgid "Send"
+msgstr ""
+
+msgctxt "#30406"
+msgid "There, type this code:"
+msgstr ""
+
+msgctxt "#30407"
+msgid "Waiting for you to sign in."
+msgstr ""
+
+msgctxt "#30408"
+msgid "Code sent. The TV says when you are signed in."
+msgstr ""
+
+msgctxt "#30409"
+msgid "Signed in. You can close this page."
+msgstr ""
+
+msgctxt "#30410"
+msgid "The sign-in did not finish. Start it again on the TV."
+msgstr ""
+
+msgctxt "#30411"
+msgid "This sign-in is over. Start it again on the TV."
+msgstr ""
+
+msgctxt "#30412"
+msgid "This address no longer works"
+msgstr ""
+
+msgctxt "#30413"
+msgid "Each address works on one device, for ten minutes. Start again on the TV."
+msgstr ""
+
+msgctxt "#30420"
+msgid "Ask the TV with Siri"
+msgstr ""
+
+msgctxt "#30421"
+msgid "The shortcut TV sends what you say to Siri to the assistant of the TV, which does it, and Siri reads its answer."
+msgstr ""
+
+msgctxt "#30422"
+msgid "Copy the address of the TV:"
+msgstr ""
+
+msgctxt "#30423"
+msgid "Add the shortcut. When the Shortcuts app asks for the address of the TV, paste it."
+msgstr ""
+
+msgctxt "#30424"
+msgid "Copy"
+msgstr ""
+
+msgctxt "#30425"
+msgid "Copied"
+msgstr ""
+
+msgctxt "#30426"
+msgid "Add shortcut"
+msgstr ""
+
+msgctxt "#30427"
+msgid "For Siri in another language:"
+msgstr ""
+
+msgctxt "#30428"
+msgid "Then say “Hey Siri, TV”, and what you want, as “pause the movie”. The TV shows what you asked, and Siri reads the answer."
+msgstr ""
+
+msgctxt "#30429"
+msgid "The address holds the key of Easy AI: whoever has it can control the TV from your network. This page opens on this phone only, for ten minutes. If the key leaks, choose New key in Status, then add the shortcut again."
+msgstr ""
+
+msgctxt "#30500"
+msgid "Looks at the TV"
+msgstr ""
+
+msgctxt "#30501"
+msgid "Pauses or resumes"
+msgstr ""
+
+msgctxt "#30502"
+msgid "Stops what plays"
+msgstr ""
+
+msgctxt "#30503"
+msgid "Moves through the video"
+msgstr ""
+
+msgctxt "#30504"
+msgid "Changes the volume"
+msgstr ""
+
+msgctxt "#30505"
+msgid "Changes the subtitles"
+msgstr ""
+
+msgctxt "#30506"
+msgid "Changes the audio"
+msgstr ""
+
+msgctxt "#30507"
+msgid "Shows a notice"
+msgstr ""
+
+msgctxt "#30508"
+msgid "Searches the library"
+msgstr ""
+
+msgctxt "#30509"
+msgid "Plays from the library"
+msgstr ""
+
+msgctxt "#30510"
+msgid "Lists the add-ons"
+msgstr ""
+
+msgctxt "#30511"
+msgid "Opens an add-on"
+msgstr ""
+
+msgctxt "#30512"
+msgid "Opens a screen"
+msgstr ""
+
+msgctxt "#30513"
+msgid "Presses a button"
+msgstr ""
+
+msgctxt "#30514"
+msgid "Types text"
+msgstr ""
+
+msgctxt "#30515"
+msgid "Restarts Kodi"
+msgstr ""
+
+msgctxt "#30516"
+msgid "Restarts the device"
+msgstr ""
+
+msgctxt "#30601"
+msgid "{0} is answering…"
+msgstr ""
+
+msgctxt "#30602"
+msgid "Ask {0} what you want, here or with Siri"
+msgstr ""
+
+msgctxt "#30603"
+msgid "No assistant is ready yet"
+msgstr ""
+
+msgctxt "#30604"
+msgid "To talk to an assistant here, install one in AI assistants and sign in with your account."
+msgstr ""
+
+msgctxt "#30605"
+msgid "Easy AI is off. Choose Ask to turn it on and ask the assistant."
+msgstr ""
+
+msgctxt "#30606"
+msgid "Choose Ask and say what you want, as “pause the movie” or “what is downloading?”. You can also ask from an iPhone, with Siri."
+msgstr ""
+
+msgctxt "#30610"
+msgid "Ask"
+msgstr ""
+
+msgctxt "#30611"
+msgid "Stop"
+msgstr ""
+
+msgctxt "#30612"
+msgid "New chat"
+msgstr ""
+
+msgctxt "#30613"
+msgid "Siri"
+msgstr ""
+
+msgctxt "#30614"
+msgid "Choose assistant"
+msgstr ""
+
+msgctxt "#30615"
+msgid "The assistant is still answering. Wait, or choose Stop."
+msgstr ""
+
+msgctxt "#30616"
+msgid "The assistant works through Easy AI, which is off. Turn it on?"
+msgstr ""
+
+msgctxt "#30617"
+msgid "What do you want?"
+msgstr ""
+
+msgctxt "#30618"
+msgid "Assistant to ask"
+msgstr ""
+
+msgctxt "#30619"
+msgid "You asked"
+msgstr ""
+
+msgctxt "#30620"
+msgid "Step"
+msgstr ""
+
+msgctxt "#30621"
+msgid "Open AI assistants"
+msgstr ""
+
+msgctxt "#30701"
+msgid "Downloading {0}%"
+msgstr ""
+
+msgctxt "#30702"
+msgid "Installing…"
+msgstr ""
+
+msgctxt "#30703"
+msgid "Checking…"
+msgstr ""
+
+msgctxt "#30704"
+msgid "Signing out…"
+msgstr ""
+
+msgctxt "#30705"
+msgid "Not for this device"
+msgstr ""
+
+msgctxt "#30706"
+msgid "Install"
+msgstr ""
+
+msgctxt "#30707"
+msgid "Sign in"
+msgstr ""
+
+msgctxt "#30708"
+msgid "Installed"
+msgstr ""
+
+msgctxt "#30709"
+msgid "In use"
+msgstr ""
+
+msgctxt "#30710"
+msgid "Ready"
+msgstr ""
+
+msgctxt "#30711"
+msgid "Update"
+msgstr ""
+
+msgctxt "#30712"
+msgid "Sign out"
+msgstr ""
+
+msgctxt "#30713"
+msgid "Check again"
+msgstr ""
+
+msgctxt "#30714"
+msgid "Type the code"
+msgstr ""
+
+msgctxt "#30715"
+msgid "Cancel"
+msgstr ""
+
+msgctxt "#30716"
+msgid "Looking for an update of {0}…"
+msgstr ""
+
+msgctxt "#30730"
+msgid "Claude account: Claude Code comes with some plans, as Pro and Max; claude.com/pricing says which"
+msgstr ""
+
+msgctxt "#30731"
+msgid "ChatGPT account: Codex comes with some plans, as Plus and Pro; chatgpt.com/pricing says which"
+msgstr ""
+
+msgctxt "#30732"
+msgid "Google account: antigravity.google says which plans include it, and their limits"
+msgstr ""
+
+msgctxt "#30740"
+msgid "OK on an assistant installs it, signs it in to your account, or makes it the one you ask. Each is a free download from its maker; using it goes through your account with its maker, under its terms, and some need a paid plan: the maker's page says which. Easy AI uses no API key and pays nothing.[CR]The assistant can only use the tools of Easy AI: no commands, no files, no web. The assistants never update by themselves: Update looks for a newer version."
+msgstr ""
+
+msgctxt "#30741"
+msgid "{0} {1} installed."
+msgstr ""
+
+msgctxt "#30750"
+msgid "{0} does not run on this device."
+msgstr ""
+
+msgctxt "#30751"
+msgid "Cancel the download of {0}?"
+msgstr ""
+
+msgctxt "#30752"
+msgid "Install {0}? It is downloaded from {1}, about {2} MB, into this device."
+msgstr ""
+
+msgctxt "#30753"
+msgid "Signing in uses a page that Easy AI serves on your network, and Easy AI is off. Turn it on?"
+msgstr ""
+
+msgctxt "#30754"
+msgid "Sign out of {0}? To use it again, you sign in again."
+msgstr ""
+
+msgctxt "#30760"
+msgid "Sign in to {0}"
+msgstr ""
+
+msgctxt "#30761"
+msgid "1. Scan this code with the camera of a phone, or open this address on a phone or computer of this network:[CR][B]{0}[/B][CR]2. On that page, open the sign-in page and sign in with your {2} account.[CR]3. That page then shows a code: paste it on the page of Easy AI and send it. Or choose Type the code to type it here."
+msgstr ""
+
+msgctxt "#30762"
+msgid "1. Scan this code with the camera of a phone, or open this address on a phone or computer of this network:[CR][B]{0}[/B][CR]2. On that page, open the page of OpenAI and sign in with your ChatGPT account.[CR]3. Type there the code below."
+msgstr ""
+
+msgctxt "#30763"
+msgid "Starting the sign-in of {0}…"
+msgstr ""
+
+msgctxt "#30764"
+msgid "Waiting for you to sign in. The address works on one device, for {0} more minutes."
+msgstr ""
+
+msgctxt "#30765"
+msgid "Code sent. Checking the sign-in…"
+msgstr ""
+
+msgctxt "#30766"
+msgid "Choose Cancel and try again."
+msgstr ""
+
+msgctxt "#30767"
+msgid "Code of the sign-in page"
+msgstr ""
+
+msgctxt "#30770"
+msgid "[B]Ask the TV by voice[/B][CR]A shortcut of the Shortcuts app on an iPhone sends what you say to the assistant of Easy AI, which does it on the TV, and Siri reads the answer aloud. Say “Hey Siri, TV”, then what you want, as “pause the movie” or “what is downloading?”. The TV shows what was asked and the answer, and so does Assistant.[CR][CR]It needs Easy AI on and an assistant ready in AI assistants, and costs nothing beyond your account with that assistant. The iPhone must be on the network of the TV.[CR][CR]Choose Set up Siri and scan the QR code with the iPhone: its page has the address and the key to copy into the shortcut, and the steps, so nothing is typed. The key never shows on the TV."
+msgstr ""
+
+msgctxt "#30771"
+msgid "Set up Siri"
+msgstr ""
+
+msgctxt "#30772"
+msgid "Scan with the iPhone"
+msgstr ""
+
+msgctxt "#30773"
+msgid "Scan this code with the camera of the iPhone, or open this address in Safari on the iPhone:[CR][B]{0}[/B][CR][CR]Its page adds the shortcut TV to the iPhone, with the address of the TV to paste in it. It opens on one device only: whoever has the key can control the TV."
+msgstr ""
+
+msgctxt "#30774"
+msgid "This address works for {0} more minutes, on one device."
+msgstr ""
+
+msgctxt "#30775"
+msgid "Close"
+msgstr ""
+
+msgctxt "#30780"
+msgid "Claude Code, Codex and Antigravity, with your own account: no API key, no API cost"
+msgstr ""
+
+msgctxt "#30781"
+msgid "Ask the TV by voice from an iPhone, with Siri"
 msgstr ""

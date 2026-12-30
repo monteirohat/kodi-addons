@@ -3,15 +3,22 @@
 import os
 
 import generate_m3u_channels_skin as skin
-from generate_m3u_channels_skin import (ACCENT, BG, FOCUS, ON_FOCUS, ON_FOCUS2, RAISED, SURFACE, TEXT, TEXT2, has, image, join,
-                                        label, panel, textbox, window)
+from generate_m3u_channels_skin import (ACCENT, BG, DANGER, FOCUS, ON_FOCUS, ON_FOCUS2, RAISED, SURFACE, TEXT, TEXT2, has,
+                                        image, join, label, panel, textbox, window)
 
 
 ADDON_ID = "script.easy.ai"
 section = lambda name: f"String.IsEqual(Window.Property(section),{name})"
 POWER_BUTTON, KEY_BUTTON, NEW_KEY_BUTTON, PORT_BUTTON, ADDON_TOOLS_BUTTON = 210, 501, 502, 503, 504
 DETAILS, TOOLS, CALLS = 300, 400, 450
-SECTION_COUNT = 4
+CHAT, ASK_BUTTON, STOP_BUTTON, NEW_CHAT_BUTTON, CHOOSE_BUTTON = 600, 601, 602, 603, 604
+AGENTS, UPDATE_BUTTON, SIGN_OUT_BUTTON, CHECK_BUTTON = 700, 701, 702, 703
+TYPE_CODE_BUTTON, CANCEL_SIGN_IN_BUTTON = 711, 712
+SIRI_BUTTON, CLOSE_SIRI_BUTTON = 721, 722
+SECTION_COUNT = 7
+CHAT_ROW, CHAT_ROWS = 52, 13
+signing = "!String.IsEmpty(Window.Property(signin))"
+siri_shown = "!String.IsEmpty(Window.Property(siri))"
 
 
 def groups():
@@ -80,7 +87,7 @@ def status_section():
             button(PORT_BUTTON, 1460, 392, 956, ("noop", "noop", NEW_KEY_BUTTON, "noop"), shown)]
 
 
-def item_list(control_id, condition, bottom_button=None, icons=False):
+def item_list(control_id, condition, bottom_button=None, icons=False, height=None):
     """Rows with a name, a line under it and a value on the right. A row whose property header is true names a group
     instead, as the add-on that offers the tools under it."""
     focus = has(control_id)
@@ -90,7 +97,7 @@ def item_list(control_id, condition, bottom_button=None, icons=False):
     def item(name, detail, icon_color, condition=None, scroll=False):
         row = skin.both(condition, "!" + header)
         found = [label(text_left, 8, 900 - text_left, 44, "$INFO[ListItem.Label]", "font13", name, row, scroll=scroll),
-                 label(text_left, 50, 900 - text_left, 36, "$INFO[ListItem.Label2]", "font12", detail, row),
+                 label(text_left, 50, 900 - text_left, 36, "$INFO[ListItem.Label2]", "font12", detail, row, scroll=scroll),
                  label(900, 0, 312, 96, "$INFO[ListItem.Property(value)]", "font12", detail, row, align="right")]
         if icons:
             found.insert(0, image(26, 22, 52, 52, "$INFO[ListItem.Icon]", icon_color, row))
@@ -104,7 +111,7 @@ def item_list(control_id, condition, bottom_button=None, icons=False):
   <left>612</left>
   <top>226</top>
   <width>1240</width>
-  <height>{700 if bottom_button else 800}</height>
+  <height>{height or (700 if bottom_button else 800)}</height>
   <onup>noop</onup>{down}
   <onleft>200</onleft>
   <onright>noop</onright>
@@ -117,6 +124,100 @@ def item_list(control_id, condition, bottom_button=None, icons=False):
       *item(ON_FOCUS, ON_FOCUS2, ON_FOCUS, focus, True), *item(TEXT, TEXT2, TEXT2, "!" + focus), spaces=4)}
   </focusedlayout>{skin.visible(condition)}
 </control>"""
+
+
+def chat_section(shown, left=612, width=1240, back=200):
+    """The conversation, a line a row: what was asked, on the right, with where it came from (Siri) on the left; the
+    steps, with an icon of how they went; the answers; and what went wrong. Buttons to ask, stop, start again and
+    choose the assistant, across its width. Left goes back to the control back. The lines are wrapped by gui.py, in as
+    many letters as the width holds."""
+    focus = has(CHAT)
+    kind = lambda name: f"String.IsEqual(ListItem.Property(kind),{name})"
+    inner = width - 64
+
+    def texts(colors, condition=None):
+        user, answer, step, error, note, tag = colors
+        both = skin.both
+        return [label(32, 0, inner, CHAT_ROW, "$INFO[ListItem.Label]", "font13", user, both(condition, kind("user")),
+                      align="right"),
+                label(32, 0, 200, CHAT_ROW, "$INFO[ListItem.Label2]", "font12", tag, both(condition, kind("user"))),
+                label(32, 0, inner, CHAT_ROW, "$INFO[ListItem.Label]", "font13", answer, both(condition, kind("answer"))),
+                image(32, 10, 32, 32, "$INFO[ListItem.Icon]", step, both(condition, kind("step"))),
+                label(80, 0, inner - 48, CHAT_ROW, "$INFO[ListItem.Label]", "font12", step, both(condition, kind("step"))),
+                label(32, 0, inner, CHAT_ROW, "$INFO[ListItem.Label]", "font13", error, both(condition, kind("error"))),
+                label(32, 0, inner, CHAT_ROW, "$INFO[ListItem.Label]", "font13", note, both(condition, kind("note")))]
+
+    plain = (ACCENT, TEXT, TEXT2, DANGER, TEXT2, TEXT2)
+    lighted = (ON_FOCUS, ON_FOCUS, ON_FOCUS2, ON_FOCUS, ON_FOCUS2, ON_FOCUS2)
+    chat = f"""<control type="list" id="{CHAT}">
+  <left>{left}</left>
+  <top>236</top>
+  <width>{width}</width>
+  <height>{CHAT_ROW * CHAT_ROWS}</height>
+  <onup>noop</onup>
+  <ondown>{ASK_BUTTON}</ondown>
+  <onleft>{back}</onleft>
+  <onright>noop</onright>
+  <scrolltime>120</scrolltime>
+  <itemlayout height="{CHAT_ROW}">
+{join(*texts(plain), spaces=4)}
+  </itemlayout>
+  <focusedlayout height="{CHAT_ROW}">
+{join(panel(0, 1, width, CHAT_ROW - 2, FOCUS, focus), *texts(lighted, focus), *texts(plain, "!" + focus), spaces=4)}
+  </focusedlayout>{skin.visible(shown)}
+</control>"""
+    gap = 16
+    size = (width - 3 * gap) // 4
+    lefts = [left + (size + gap) * index for index in range(4)]
+    ids = [ASK_BUTTON, STOP_BUTTON, NEW_CHAT_BUTTON, CHOOSE_BUTTON]
+    buttons = [button(control, lefts[index], size, 956,
+                      (CHAT, "noop", back if index == 0 else ids[index - 1], ids[index + 1] if index < 3 else "noop"),
+                      shown) for index, control in enumerate(ids)]
+    return [chat,
+            label(left, 380, width, 300, "$INFO[Window.Property(chat_empty)]", "font13", TEXT2,
+                  skin.both(shown, "!String.IsEmpty(Window.Property(chat_empty))"), align="center", wrap=True),
+            *buttons]
+
+
+def qr_panel(condition, prefix):
+    """A QR code on white, on the left, with a title, what to do and a large code on the right, and a line under them
+    with how it goes."""
+    return [panel(612, 236, 440, 440, "FFFFFFFF", condition),
+            image(622, 246, 420, 420, f"$INFO[Window.Property({prefix}_qr)]", None, condition, keep=True),
+            label(1090, 236, 762, 50, f"$INFO[Window.Property({prefix}_title)]", "font13", ACCENT, condition),
+            textbox(1090, 296, 762, 300, f"$INFO[Window.Property({prefix}_steps)]", "font12", TEXT, condition),
+            label(1090, 606, 762, 70, f"$INFO[Window.Property({prefix}_code)]", "font32_title", TEXT, condition),
+            textbox(612, 700, 1240, 230, f"$INFO[Window.Property({prefix}_status)]", "font12", TEXT2, condition)]
+
+
+def assistants_section():
+    """Claude Code, Codex and Antigravity: each with its account, the plans of its maker and its state; OK on one
+    installs it, signs in or uses it. Buttons to update, sign out and check again. While one signs in, the QR code of
+    its page, with what to do, instead."""
+    shown = section("assistants")
+    listed = f"{shown} + !{signing}"
+    sign_in = f"{shown} + {signing}"
+    typing = f"{sign_in} + String.IsEqual(Window.Property(signin_typing),true)"
+    return [item_list(AGENTS, listed, UPDATE_BUTTON, icons=True, height=300),
+            textbox(612, 560, 1240, 370, "$INFO[Window.Property(assistants_note)]", "font12", TEXT2, listed),
+            button(UPDATE_BUTTON, 612, 392, 956, (AGENTS, "noop", 200, SIGN_OUT_BUTTON), listed),
+            button(SIGN_OUT_BUTTON, 1036, 392, 956, (AGENTS, "noop", UPDATE_BUTTON, CHECK_BUTTON), listed),
+            button(CHECK_BUTTON, 1460, 392, 956, (AGENTS, "noop", SIGN_OUT_BUTTON, "noop"), listed),
+            *qr_panel(sign_in, "signin"),
+            button(TYPE_CODE_BUTTON, 612, 392, 956, ("noop", "noop", 200, CANCEL_SIGN_IN_BUTTON), typing),
+            button(CANCEL_SIGN_IN_BUTTON, 1036, 392, 956, ("noop", "noop", TYPE_CODE_BUTTON, "noop"), sign_in)]
+
+
+def siri_section():
+    """How to ask the TV by voice with Siri, and the button that shows the QR code of the page that sets it up, or
+    that QR code."""
+    shown = section("siri")
+    hidden = f"{shown} + !{siri_shown}"
+    showing = f"{shown} + {siri_shown}"
+    return [textbox(612, 236, 1240, 690, "$INFO[Window.Property(siri_help)]", "font13", TEXT, hidden),
+            button(SIRI_BUTTON, 612, 600, 956, ("noop", "noop", 200, "noop"), hidden),
+            *qr_panel(showing, "siri"),
+            button(CLOSE_SIRI_BUTTON, 612, 392, 956, ("noop", "noop", 200, "noop"), showing)]
 
 
 def main_screen():
@@ -136,6 +237,12 @@ def main_screen():
         label(612, 114, 1240, 56, "$INFO[Window.Property(title)]", "font32_title", TEXT),
         label(612, 166, 1240, 32, "$INFO[Window.Property(subtitle)]", "font12", TEXT2),
         image(604, 206, 1252, 2, "white.png", RAISED),
+        "<!-- The conversation with the assistant -->",
+        *chat_section(section("chat")),
+        "<!-- The assistants: install, sign in, update, sign out -->",
+        *assistants_section(),
+        "<!-- Siri on an iPhone -->",
+        *siri_section(),
         "<!-- Status, with buttons for the key and the port -->",
         *status_section(),
         "<!-- Tools, by the add-on that offers them, with the switch of the tools of other add-ons -->",
@@ -150,13 +257,34 @@ def main_screen():
         spaces=0)
 
 
+def chat_screen():
+    """The conversation alone, as the home screen of the Monteiro skin opens it: the header and the panel of the main
+    screen, with the conversation across the whole panel."""
+    left, width = 72, 1776
+    return join(
+        image(0, 0, 1920, 1080, "white.png", BG),
+        image(56, 30, 56, 56, "logo.png"),
+        label(128, 28, 900, 60, f"$ADDON[{ADDON_ID} 30000]", "font32_title", TEXT),
+        label(1360, 28, 500, 60, "$INFO[System.Time]", "font32_title", TEXT2, align="right"),
+        panel(40, 110, 1840, 930, SURFACE),
+        label(left, 114, width, 56, "$INFO[Window.Property(title)]", "font32_title", TEXT),
+        label(left, 166, width, 32, "$INFO[Window.Property(subtitle)]", "font12", TEXT2),
+        image(left - 8, 206, width + 12, 2, "white.png", RAISED),
+        *chat_section(None, left, width, "noop"),
+        spaces=0)
+
+
 def main():
     skin.ADDON_ID, skin.GENERATOR = ADDON_ID, "generate_easy_ai_skin.py"
     folder = skin.skin_folder(ADDON_ID)
     os.makedirs(folder, exist_ok=True)
     with open(os.path.join(folder, "script-easy-ai-main.xml"), "w") as output:
-        output.write(window("Main screen: the sections and the switch of the assistant on the left, its status, tools, "
-                            "last calls or how to connect it on the right.", 200, main_screen()))
+        output.write(window("Main screen: the sections and the switch of the assistant on the left; on the right the "
+                            "conversation with the assistant, the assistants, Siri, the status, tools, last calls or "
+                            "how to connect it.", 200, main_screen()))
+    with open(os.path.join(folder, "script-easy-ai-chat.xml"), "w") as output:
+        output.write(window("The conversation with the assistant alone, which RunScript(script.easy.ai,chat) opens, as "
+                            "the home screen of the Monteiro skin does.", ASK_BUTTON, chat_screen()))
 
 
 if __name__ == "__main__":

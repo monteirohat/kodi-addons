@@ -16,6 +16,9 @@ that cannot send headers. A wrong key in the path gets 404, as any other path; a
 wrong keys from one address in a minute block that address for the rest of the minute. Requests from web pages, which
 carry an Origin header, are refused with 403, so a page cannot reach the server through DNS rebinding.
 
+Other pages may be served beside /mcp, by routes: a private one needs the key as /mcp does, and refuses web pages; a
+public one checks its own access, and counts what it refuses as wrong keys.
+
 Free of Kodi imports, so it can be tested with a regular Python 3 interpreter.
 """
 
@@ -178,8 +181,11 @@ class Server:
     """Answers MCP requests with the tools that tools() gives, which is called for each request, so tools may come and
     go. respond() handles one HTTP request without sockets; start() and stop() run it on a port."""
 
-    def __init__(self, secret, tools, name, version, title=None, instructions="", log=None, on_call=None):
+    def __init__(self, secret, tools, name, version, title=None, instructions="", log=None, on_call=None, routes=None):
         self.secret = secret
+        # Other pages, by the start of their path: (handler, private). handler(method, rest of the path, headers,
+        # body, client, failed) returns the status, the headers and the body; failed() counts a wrong key.
+        self.routes = routes or {}
         # Told of each tool call: its name, how it went (ok, failed, invalid or refused) and the seconds it took.
         self.on_call = on_call or (lambda name, outcome, seconds: None)
         self.tools = tools
@@ -205,6 +211,9 @@ class Server:
         if self.stopped:
             return self.plain(503, "stopped")
         route = urlsplit(path).path.rstrip("/") or "/"
+        for prefix, (handler, private) in self.routes.items():
+            if route == prefix or route.startswith(prefix + "/"):
+                return self.routed(handler, private, method, route[len(prefix):].lstrip("/"), headers, body, client)
         if route != ENDPOINT and not route.startswith(ENDPOINT + "/"):
             return self.plain(404, "not found")
         if self.blocked(client):
@@ -243,6 +252,32 @@ class Server:
             return 202, {"Content-Length": "0"}, b""
         status = 404 if answer.get("error", {}).get("code") == METHOD_NOT_FOUND and self.is_modern(message) else 200
         return self.json(status, answer)
+
+    def routed(self, handler, private, method, rest, headers, body, client):
+        """A request to another page. A private one needs the key, as /<page>/<key> or a Bearer token."""
+        if self.blocked(client):
+            return self.plain(429, "too many wrong keys, try again in a minute")
+        if private:
+            if headers.get("origin"):
+                self.log("refused a request from a web page")
+                return self.plain(403, "Origin not allowed")
+            key = unquote(rest) if rest else None
+            if key is not None and not self.matches(key):
+                self.failed(client)
+                return self.plain(404, "not found")
+            if key is None:
+                scheme, _, token = headers.get("authorization", "").partition(" ")
+                if scheme.lower() != "bearer" or not self.matches(token.strip()):
+                    if headers.get("authorization"):
+                        self.failed(client)
+                    return 401, {"Content-Type": "application/json", "WWW-Authenticate": 'Bearer realm="mcp"'}, \
+                        json.dumps({"error": "unauthorized"}).encode()
+            rest = ""
+        try:
+            return handler(method, unquote(rest), headers, body, client, lambda: self.failed(client))
+        except Exception as error:
+            self.log("a page failed: %s: %s" % (type(error).__name__, scrubbed(error)))
+            return self.plain(500, "internal error")
 
     def batch(self, messages, headers):
         """Several messages in one POST, which only revision 2025-03-26 allows."""

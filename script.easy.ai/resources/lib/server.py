@@ -5,19 +5,24 @@ whether it runs, and the last calls of the assistant.
 The server stops when Kodi quits or it is turned off, and starts again when the port or the key change. The first time
 it is turned on, it makes a long random key. A key shorter than MIN_SECRET characters, as one typed by hand or a key
 cleared in the settings, is replaced by a new one.
+
+It also runs the assistants of the window, Claude Code, Codex and Antigravity (see assistants.py), whose pages, /ask,
+/signin and /siri, the server serves beside /mcp.
 """
 
 import collections
 import errno
 import secrets
+import socket
 import threading
 import time
 
 import xbmc
 import xbmcaddon
 import xbmcgui
+import xbmcvfs
 
-from resources.lib import addon_tools, kodi_tools, mcp, state
+from resources.lib import addon_tools, assistants, kodi_tools, mcp, state
 
 
 ADDON_ID = "script.easy.ai"
@@ -98,7 +103,7 @@ class Record:
 class Assistant:
     """One run of the server, with its tools."""
 
-    def __init__(self, addon, port, secret, with_addons, record):
+    def __init__(self, addon, port, secret, with_addons, record, routes=None):
         self.kodi = kodi_tools.KodiTools(log=log, heading=addon.getLocalizedString(30005))
         self.builtin = self.kodi.tools()
         self.server = None
@@ -108,7 +113,7 @@ class Assistant:
         if with_addons:
             self.kodi.addon_names = self.safe_names
         self.server = mcp.Server(secret, self.tools, "easy-ai", addon.getAddonInfo("version"), "Kodi",
-                                 INSTRUCTIONS, log, record.call)
+                                 INSTRUCTIONS, log, record.call, routes)
         addon_tools.clean()
         self.server.start(HOST, port)
 
@@ -136,10 +141,10 @@ def notify(addon, string_id, *values):
                                   addon.getAddonInfo("icon"), 6000)
 
 
-def start(addon, port, secret, with_addons, record, announce, quiet=False):
+def start(addon, port, secret, with_addons, record, announce, quiet=False, routes=None):
     """Start the server. Says why on the TV when it cannot, unless quiet, and returns None then."""
     try:
-        assistant = Assistant(addon, port, secret, with_addons, record)
+        assistant = Assistant(addon, port, secret, with_addons, record, routes)
     except OSError as error:
         reason = addon.getLocalizedString(30201).format(port) if error.errno == errno.EADDRINUSE else \
             addon.getLocalizedString(30202).format(error.strerror or error)
@@ -172,10 +177,63 @@ def keep_address(addon, port, secret, running):
         addon.setSetting("address", address)
 
 
+def network_ip():
+    """The address of the device on the network, as Kodi says it, else as the system routes to the internet: Kodi
+    may say none for a moment while it reads the network again."""
+    ip = xbmc.getInfoLabel("Network.IPAddress")
+    if not IP_ADDRESS.match(ip) or ip.startswith(("0.", "127.")):
+        try:
+            # Connecting a UDP socket sends nothing: it only chooses the address it would leave from.
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+                probe.connect(("192.0.2.1", 9))
+                ip = probe.getsockname()[0]
+        except OSError:
+            ip = ""
+    return ip if IP_ADDRESS.match(ip) and not ip.startswith(("0.", "127.")) else ""
+
+
+def language():
+    """The language of Kodi, as its English name, for the assistants, and its code, for the pages."""
+    code = xbmc.getLanguage(xbmc.ISO_639_1, True) or "en"
+    # Kodi names Brazilian Portuguese pb, which browsers do not know.
+    if code.split("-")[0] == "pb":
+        code = "pt-" + (code.split("-")[1] if "-" in code else "BR")
+    return xbmc.getLanguage(xbmc.ENGLISH_NAME) or "English", code
+
+
+def manager(running):
+    """The assistants of the window, which reach the server through running: its port, key and tools while it runs."""
+    addon = xbmcaddon.Addon(ADDON_ID)
+
+    def text(number, *values):
+        # Without values the string comes as it is, as the pages fill in its {name} and {account} themselves.
+        string = addon.getLocalizedString(number)
+        return string.format(*values) if values else string
+
+    def shown(message, heading=None, milliseconds=6000):
+        xbmcgui.Dialog().notification(heading or addon.getAddonInfo("name"), message, addon.getAddonInfo("icon"),
+                                      milliseconds)
+
+    def endpoint():
+        server = running.get("assistant")
+        return (running["port"], running["secret"]) if server and not server.server.stopped else None
+
+    def tool_names():
+        server = running.get("assistant")
+        return [tool.name for tool in server.tools()] if server else []
+
+    return assistants.Manager(xbmcvfs.translatePath(addon.getAddonInfo("profile")), text, language, log, shown,
+                              endpoint, network_ip, tool_names)
+
+
 def run():
     monitor = Monitor()
     record = Record()
     record.save()
+    # What the assistants of the window reach the server by.
+    serving = {"assistant": None, "port": 0, "secret": ""}
+    helpers = manager(serving)
+    helpers.start()
     assistant, running, checked, first, failed_at = None, None, 0, True, 0
     while not monitor.abortRequested():
         if monitor.changed.is_set() or time.time() - checked > CHECK_SECONDS:
@@ -186,6 +244,7 @@ def run():
                 settings = wanted(addon)
                 changed = settings != running
                 if changed and assistant:
+                    serving["assistant"] = None
                     assistant.stop()
                     assistant = None
                     log("stopped")
@@ -197,14 +256,17 @@ def run():
                 if enabled and assistant is None and (changed or time.time() - failed_at > RETRY_SECONDS):
                     # Turned on in the settings, rather than with Kodi, it says so on the TV.
                     assistant = start(addon, port, secret, with_addons, record, announce=changed and not first,
-                                      quiet=not changed)
+                                      quiet=not changed, routes=helpers.routes())
                     failed_at = 0 if assistant else time.time()
+                    serving.update(assistant=assistant, port=port, secret=secret)
                 keep_address(addon, port, secret, assistant is not None)
             except Exception as error:
                 log("the settings could not be applied: %s" % mcp.scrubbed(error), xbmc.LOGWARNING)
             first = False
         if monitor.waitForAbort(1):
             break
+    helpers.stop()
+    serving["assistant"] = None
     if assistant:
         assistant.stop()
         log("stopped")
