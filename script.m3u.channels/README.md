@@ -94,6 +94,16 @@ In the TV player, Up and Down follow the order the group had when the player ope
 
 Select the star on a channel to add it to **Favorites**, the group below **Recent**. Favorites keep the order in which they were added, open first when Easy Channel starts, and are kept when a list is updated.
 
+### Channels with advertising breaks
+
+Some channels splice advertising into the stream, as the ones of Pluto TV do. Kodi's own player stops at these breaks, for a minute or more. [InputStream Adaptive](https://github.com/xbmc/inputstream.adaptive), an add-on of the Kodi repository, plays through most of them and opens the channels sooner.
+
+When InputStream Adaptive is installed and enabled, Easy Channel plays the HLS channels with it, at their best quality. The quality does not follow the speed of the connection: left to adapt, these channels stay at their lowest quality. To install it, open **Add-ons > Install from repository > Kodi Add-on repository > VideoPlayer InputStream > InputStream Adaptive**. Without it, or with **Play HLS channels with InputStream Adaptive, when installed** turned off in the settings, every channel plays with Kodi's own player.
+
+A channel that InputStream Adaptive cannot play opens again with Kodi's own player by itself. A channel whose list chooses its player, with an `inputstream` line in `#KODIPROP`, keeps that choice.
+
+At some breaks InputStream Adaptive loses the picture for good. Easy Channel watches the channel that plays: when its picture stands still for more than 10 seconds and the server of the channel answers, Easy Channel opens the channel again, at most once every 30 seconds. A channel that you paused is left alone.
+
 ### Channels that do not work
 
 When a channel fails to open, stops before it starts, or stops within a minute of starting, Easy Channel asks whether to **Remove** it, **Keep** it, or **Try again**. Kodi stops waiting for an unreachable server after 8 seconds, and a channel still opening after 15 seconds is checked, so a dead channel is reported in about 20 seconds.
@@ -150,6 +160,7 @@ Turn off **Open Easy Channel from the TV menu** in the settings to use Kodi's ow
 | Open Easy Channel from the TV menu | On | Open Easy Channel when **TV** is selected in Kodi's main menu. |
 | Offer to remove channels that fail to play | On | Show the removal dialog after a failed playback. |
 | Check the channel before playing | Off | Test each stream before opening it. Adds a short delay to every channel. |
+| Play HLS channels with InputStream Adaptive, when installed | On | Play HLS channels with InputStream Adaptive, when it is installed. See [Channels with advertising breaks](#channels-with-advertising-breaks). |
 | Update lists every (hours) | 12 | Web lists are downloaded again after this interval. The saved copy is used when the provider is offline. |
 | Check timeout (seconds) | 8 | Advanced. Time to wait for each stream during a check. |
 | Channels checked at the same time | 10 | Advanced. Parallel requests during **Check channels**. |
@@ -196,7 +207,7 @@ Easy Channel does not provide any content. It plays the lists you add, and you a
 | `service.py` | Background service for the TV menu. |
 | `resources/lib/assistant.py` | The tools of the AI assistant of Easy AI, declared in `resources/mcp.json`. |
 | `resources/lib/gui.py` | Main window, list manager and repository manager. |
-| `resources/lib/watcher.py` | Playback and failure detection. |
+| `resources/lib/watcher.py` | Playback, failure detection, and opening again a channel that stands still. |
 | `resources/lib/m3u.py` | M3U parsing and writing. |
 | `resources/lib/probe.py` | Stream checks. |
 | `resources/lib/github.py` | GitHub repository search. |

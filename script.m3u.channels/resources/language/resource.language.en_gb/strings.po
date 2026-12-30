@@ -429,3 +429,7 @@ msgstr ""
 msgctxt "#30118"
 msgid "Recent"
 msgstr ""
+
+msgctxt "#30119"
+msgid "Play HLS channels with InputStream Adaptive, when installed"
+msgstr ""

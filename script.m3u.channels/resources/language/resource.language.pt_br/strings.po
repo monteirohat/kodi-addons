@@ -429,3 +429,7 @@ msgstr "Este grupo não pode ser alterado"
 msgctxt "#30118"
 msgid "Recent"
 msgstr "Recentes"
+
+msgctxt "#30119"
+msgid "Play HLS channels with InputStream Adaptive, when installed"
+msgstr "Abrir canais HLS com o InputStream Adaptive, se instalado"
