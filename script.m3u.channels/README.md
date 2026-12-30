@@ -100,9 +100,13 @@ Some channels splice advertising into the stream, as the ones of Pluto TV do. Ko
 
 When InputStream Adaptive is installed and enabled, Easy Channel plays the HLS channels with it, at their best quality. The quality does not follow the speed of the connection: left to adapt, these channels stay at their lowest quality. To install it, open **Add-ons > Install from repository > Kodi Add-on repository > VideoPlayer InputStream > InputStream Adaptive**. Without it, or with **Play HLS channels with InputStream Adaptive, when installed** turned off in the settings, every channel plays with Kodi's own player.
 
-A channel that InputStream Adaptive cannot play opens again with Kodi's own player by itself. A channel whose list chooses its player, with an `inputstream` line in `#KODIPROP`, keeps that choice.
+A channel that InputStream Adaptive does not play is tried with it once more, and then opens with Kodi's own player by itself. A channel whose list chooses its player, with an `inputstream` line in `#KODIPROP`, keeps that choice.
 
 At some breaks InputStream Adaptive loses the picture for good. Easy Channel watches the channel that plays: when its picture stands still for more than 10 seconds and the server of the channel answers, Easy Channel opens the channel again, at most once every 30 seconds. A channel that you paused is left alone.
+
+### Channels that their server ends
+
+Some servers end the stream of a live channel every now and then. Easy Channel opens the channel again by itself. When a channel ends within 10 seconds of starting three times in a row, it is reported as not working. A recording that reaches its end is not opened again.
 
 ### Channels that do not work
 

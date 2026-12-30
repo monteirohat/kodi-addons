@@ -6,11 +6,14 @@ with advertising spliced in do. A channel that stands still is opened again, whi
 
 InputStream Adaptive plays through most of those breaks and opens a channel sooner, so it reads the HLS channels when
 it is installed. At some breaks it loses the picture for good, and the channel is opened again. A channel that it
-cannot play is opened again with Kodi's own reader.
+does not play is tried with it once more, and then opened with Kodi's own reader, which takes long to open a channel.
+
+Some servers end the stream of a channel every now and then. A live channel that ends by itself is opened again.
 """
 
 import threading
 import time
+from urllib.parse import quote
 
 import xbmc
 import xbmcaddon
@@ -27,6 +30,9 @@ CHECK_AFTER = 15
 CHECK_TIMEOUT = 8
 # Seconds Kodi waits to connect to a stream server. Kodi's default keeps a dead server busy for over a minute.
 CONNECT_TIMEOUT = 8
+# Name given to the servers of HLS channels, unless the list gives one. Some servers of Pluto TV refuse the audio, and
+# only the audio, to a player that calls itself Kodi, and the channel plays without sound.
+USER_AGENT = "EasyChannel/1.3"
 ADAPTIVE = "inputstream.adaptive"
 # Properties with which a list chooses the reader of a channel itself, in its #KODIPROP lines.
 READER_PROPERTIES = ("inputstream", "inputstreamaddon")
@@ -38,6 +44,17 @@ STALL_SECONDS = 10
 # Seconds before a channel that was opened again is opened again once more, so one that does not get better is not
 # opened over and over.
 REOPEN_INTERVAL = 30
+# Times that a channel is opened with InputStream Adaptive before Kodi's own reader is used, and the seconds between.
+ADAPTIVE_TRIES = 2
+RETRY_WAIT = 1
+# A channel that its server ends is opened again. After this many times in a row in which it played for less than
+# SHORT_PLAY seconds, it is reported as not working.
+SHORT_PLAY = 10
+SHORT_PLAYS = 3
+# A recording, as a film in a list, is over when it ends this close to its length, and is not opened again. A live
+# channel has no length, or a short one, of the part that its server keeps.
+RECORDING = 300
+NEAR_END = 60
 
 
 def playable_url(url):
@@ -53,6 +70,14 @@ def is_hls(channel):
     address = m3u.base_url(channel["url"]).lower()
     return (address.startswith(("http://", "https://")) and ".m3u8" in address
             and not any(channel["properties"].get(name) for name in READER_PROPERTIES))
+
+
+def with_user_agent(url):
+    """Stream address with Easy Channel's name among its headers, unless the list gives another."""
+    address, _, headers = url.partition("|")
+    if any(header.lower().startswith("user-agent=") for header in headers.split("&")):
+        return url
+    return address.strip() + "|" + (headers + "&" if headers else "") + "User-Agent=" + quote(USER_AGENT, safe="")
 
 
 def adaptive_enabled():
@@ -106,11 +131,12 @@ class Watcher(xbmc.Player):
         self.stop_asked = True
         super().stop()
 
-    def play_channel(self, entry, windowed=False, adaptive=None, over=False):
+    def play_channel(self, entry, windowed=False, adaptive=None, over=False, tries=1, short_plays=0):
         """Play a channel. windowed keeps Kodi from switching to its own full screen player. adaptive tells whether
         InputStream Adaptive reads it. When None, it does for the HLS channels, while it is enabled. over opens the
         channel over the one that plays, without stopping it first, since a player that lost its picture may not
-        stop when asked."""
+        stop when asked. tries counts the times InputStream Adaptive was given the channel, and short_plays the
+        times in a row that its server ended it soon after it started."""
         channel = entry["channel"]
         if adaptive is None:
             adaptive = is_hls(channel) and adaptive_enabled()
@@ -129,13 +155,14 @@ class Watcher(xbmc.Player):
                     break
             self.monitor.waitForAbort(0.2)
         # InputStream Adaptive takes the address alone, and the HTTP headers of the channel in its own properties.
-        address, _, headers = channel["url"].partition("|")
-        url = address.strip() if adaptive else playable_url(channel["url"])
+        named = with_user_agent(channel["url"]) if is_hls(channel) else channel["url"]
+        address, _, headers = named.partition("|")
+        url = address.strip() if adaptive else playable_url(named)
         with self.lock:
             self.events = []
             self.stop_asked = False
             self.watched = dict(entry, entry=entry, opened=time.time(), started=None, windowed=windowed,
-                                adaptive=adaptive, over=over)
+                                adaptive=adaptive, over=over, tries=tries, short_plays=short_plays)
         item = xbmcgui.ListItem(channel["name"], path=url)
         item.getVideoInfoTag().setTitle(channel["name"])
         if channel["logo"]:
@@ -170,8 +197,11 @@ class Watcher(xbmc.Player):
                 events, self.events = self.events, []
                 watched = self.watched
                 # A channel that stopped is no longer watched for standing still.
+                playing = self.playing
                 if any(event != "started" for event in events):
                     self.playing = None
+            if playing and "ended" in events and self.reopen_ended(playing):
+                continue
             self.check_stall()
             if watched is None:
                 continue
@@ -200,7 +230,8 @@ class Watcher(xbmc.Player):
                 with self.lock:
                     if self.watched is watched:
                         self.playing = {"entry": watched["entry"], "windowed": watched["windowed"],
-                                        "adaptive": watched["adaptive"], "position": None, "moved": time.time()}
+                                        "adaptive": watched["adaptive"], "position": None, "moved": time.time(),
+                                        "started": time.time(), "length": 0, "short_plays": watched["short_plays"]}
             if started and self.on_started:
                 self.on_started(watched)
             if watched["started"]:
@@ -253,6 +284,7 @@ class Watcher(xbmc.Player):
                 self.playing = None
                 return
             position = self.getTime()
+            playing["length"] = self.getTotalTime()
         except RuntimeError:
             return
         # Paused by the user, and not by Kodi while it waits for the stream.
@@ -277,10 +309,33 @@ class Watcher(xbmc.Player):
                  % (entry["channel"]["name"], time.time() - playing["moved"]), xbmc.LOGINFO)
         self.play_channel(entry, playing["windowed"], adaptive=playing["adaptive"], over=True)
 
+    def reopen_ended(self, playing):
+        """Open again a live channel that its server ended. Returns whether it was handled here."""
+        entry = playing["entry"]
+        length, position = playing["length"], playing["position"] or 0
+        if self.closed or self.stop_asked or self.current is not entry:
+            return False
+        if length > RECORDING and position > length - NEAR_END:
+            return False
+        short_plays = playing["short_plays"] + 1 if time.time() - playing["started"] < SHORT_PLAY else 0
+        if short_plays >= SHORT_PLAYS:
+            return False
+        with self.lock:
+            self.watched = None
+        self.monitor.waitForAbort(RETRY_WAIT)
+        # Another channel, or something else, that started meanwhile is left alone.
+        if self.closed or self.current is not entry or self.stop_asked or self.isPlaying():
+            return True
+        xbmc.log("Easy Channel: the server ended %s, opening it again" % entry["channel"]["name"], xbmc.LOGINFO)
+        self.play_channel(entry, playing["windowed"], adaptive=playing["adaptive"], short_plays=short_plays)
+        return True
+
     def fall_back(self, watched):
-        """Open again, with Kodi's own reader, a channel that InputStream Adaptive could not play."""
-        xbmc.log("Easy Channel: InputStream Adaptive could not play %s, opening it with Kodi's own reader"
-                 % watched["channel"]["name"], xbmc.LOGINFO)
+        """Open again a channel that InputStream Adaptive could not play: with it once more, and then with Kodi's own
+        reader."""
+        again = watched["tries"] < ADAPTIVE_TRIES
+        xbmc.log("Easy Channel: InputStream Adaptive could not play %s, opening it %s"
+                 % (watched["channel"]["name"], "once more" if again else "with Kodi's own reader"), xbmc.LOGINFO)
         if self.isPlaying():
             # Something else that started playing meanwhile is left alone.
             if not self.is_playing(watched["entry"]):
@@ -297,7 +352,9 @@ class Watcher(xbmc.Player):
             waited += 0.3
         # A channel requested meanwhile is left alone.
         if self.current is watched["entry"] and not self.closed:
-            self.play_channel(watched["entry"], watched["windowed"], adaptive=False)
+            if again and self.monitor.waitForAbort(RETRY_WAIT) or self.current is not watched["entry"]:
+                return
+            self.play_channel(watched["entry"], watched["windowed"], adaptive=again, tries=watched["tries"] + 1)
 
     def shutdown(self):
         self.closed = True
