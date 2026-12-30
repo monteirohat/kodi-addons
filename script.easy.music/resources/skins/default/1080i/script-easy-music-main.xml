@@ -547,7 +547,16 @@
       <height>128</height>
       <aspectratio>keep</aspectratio>
       <texture>$INFO[Player.Art(thumb)]</texture>
-      <visible>Player.HasAudio</visible>
+      <visible>Player.HasAudio + !String.StartsWith(Player.Filenameandpath,pipe://)</visible>
+    </control>
+    <control type="image">
+      <left>48</left>
+      <top>920</top>
+      <width>128</width>
+      <height>128</height>
+      <aspectratio>keep</aspectratio>
+      <texture>$INFO[Window.Property(airplay_cover)]</texture>
+      <visible>String.StartsWith(Player.Filenameandpath,pipe://)</visible>
     </control>
     <control type="label">
       <left>200</left>

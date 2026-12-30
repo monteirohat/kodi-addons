@@ -7,17 +7,13 @@ import os
 import threading
 
 import xbmc
-import xbmcaddon
 import xbmcgui
 import xbmcvfs
 
-from resources.lib import music
+from resources.lib import airplay, kodi, music
+from resources.lib.kodi import ADDON, MEDIA, PATH, TITLE, notify, rpc, text
 
 
-ADDON = xbmcaddon.Addon()
-TITLE = ADDON.getAddonInfo("name")
-PATH = ADDON.getAddonInfo("path")
-MEDIA = os.path.join(PATH, "resources", "skins", "default", "media")
 PROFILE = xbmcvfs.translatePath(ADDON.getAddonInfo("profile"))
 FOLDERS_FILE = os.path.join(PROFILE, "folders.json")
 LIKED_FILE = os.path.join(PROFILE, "liked.json")
@@ -38,15 +34,8 @@ TOOLS = [
     ("folders.png", 30010, "manage_folders"),
     ("refresh.png", 30011, "rescan"),
     ("search.png", 30012, "search"),
+    ("airplay.png", 30016, "airplay_menu"),
 ]
-
-
-def text(string_id, *arguments):
-    return ADDON.getLocalizedString(string_id).format(*arguments)
-
-
-def notify(message):
-    xbmcgui.Dialog().notification(TITLE, message, ADDON.getAddonInfo("icon"), 3000)
 
 
 def busy(active):
@@ -65,11 +54,6 @@ def save(path, value):
     os.makedirs(PROFILE, exist_ok=True)
     with open(path, "w", encoding="utf-8") as data:
         json.dump(value, data, ensure_ascii=False, indent=1)
-
-
-def rpc(method, **params):
-    request = {"jsonrpc": "2.0", "id": 1, "method": method, "params": params}
-    return json.loads(xbmc.executeJSONRPC(json.dumps(request))).get("result") or {}
 
 
 def is_local(path):
@@ -164,6 +148,7 @@ class MainWindow(xbmcgui.WindowXML):
         self.liked = set()
         self.query = ""
         self.playing_path = None
+        self.airplay_cover = kodi.AirPlayCover()
         self.stopped = threading.Event()
 
     def onInit(self):
@@ -194,6 +179,10 @@ class MainWindow(xbmcgui.WindowXML):
             self.manage_folders()
         else:
             self.setFocusId(GROUPS)
+        if airplay.is_airplay(self.playing_file()):
+            # Music comes by AirPlay: its screen opens over the playlists.
+            from resources.lib import nowplaying
+            nowplaying.show()
 
     def close(self):
         self.stopped.set()
@@ -288,17 +277,26 @@ class MainWindow(xbmcgui.WindowXML):
         monitor = xbmc.Monitor()
         player = xbmc.Player()
         while not self.stopped.is_set() and not monitor.abortRequested():
-            try:
-                path = player.getPlayingFile() if player.isPlayingAudio() else None
-            except RuntimeError:
-                path = None
+            path = self.playing_file(player) or None
             if path != self.playing_path:
                 previous, self.playing_path = self.playing_path, path
                 for index, song in enumerate(self.shown):
                     if song["path"] in (previous, path):
                         self.song_list.getListItem(index).setProperty("playing", "true" if song["path"] == path else "false")
             self.setProperty("liked", "true" if path and path in self.liked else "false")
+            if airplay.is_airplay(path):
+                cover = self.airplay_cover.current()
+                if self.getProperty("airplay_cover") != cover:
+                    self.setProperty("airplay_cover", cover)
             monitor.waitForAbort(WATCH_INTERVAL)
+
+    @staticmethod
+    def playing_file(player=None):
+        player = player or xbmc.Player()
+        try:
+            return player.getPlayingFile() if player.isPlayingAudio() else ""
+        except RuntimeError:
+            return ""
 
     def play(self, songs, position):
         playlist = xbmc.PlayList(xbmc.PLAYLIST_MUSIC)
@@ -455,6 +453,10 @@ class MainWindow(xbmcgui.WindowXML):
                 del folders[choice - 1]
                 save(FOLDERS_FILE, folders)
                 self.reload()
+
+    def airplay_menu(self):
+        from resources.lib import airplay_settings
+        airplay_settings.menu()
 
     def rescan(self):
         keep = self.groups[self.shown_index]["key"] if 0 <= self.shown_index < len(self.groups) else None

@@ -14,6 +14,8 @@ liked = "String.IsEqual(ListItem.Property(liked),true)"
 # Top of the player bar. The playlists and the songs end above it.
 BAR = 904
 BUTTONS = 600
+# Buttons of the screen of AirPlay: previous, play and pause, next, settings.
+NOW_BUTTONS = 701
 
 
 def songs():
@@ -53,20 +55,20 @@ def both(*conditions):
     return " + ".join(condition for condition in conditions if condition) or None
 
 
-def player_button(control_id, left, size, icons, onleft, onright, onclick=None, filled=False):
-    """A round button of the player. Buttons cannot hold images, so the icon is drawn over it.
+def round_button(control_id, left, top, size, icons, onleft, onright, onclick=None, filled=False, onup="noop"):
+    """A round button with an icon. Buttons cannot hold images, so the icon is drawn over it.
 
-    icons is a list of (texture, condition). A filled button, play and pause, is white when it has no focus."""
+    icons is a list of (texture, condition, color). A filled button, play and pause, is white when it has no focus."""
     focus = has(control_id)
     click = f"\n  <onclick>{onclick}</onclick>" if onclick else ""
     nofocus = f'<texturenofocus colordiffuse="{TEXT}">circle.png</texturenofocus>' if filled else "<texturenofocus />"
     controls = [f"""<control type="button" id="{control_id}">
   <left>{left}</left>
-  <top>{BAR + 22 + (72 - size) // 2}</top>
+  <top>{top}</top>
   <width>{size}</width>
   <height>{size}</height>
   <label></label>
-  <onup>300</onup>
+  <onup>{onup}</onup>
   <ondown>noop</ondown>
   <onleft>{onleft}</onleft>
   <onright>{onright}</onright>{click}
@@ -75,11 +77,15 @@ def player_button(control_id, left, size, icons, onleft, onright, onclick=None, 
 </control>"""]
     inset = size * 3 // 10
     for texture, condition, color in icons:
-        top = BAR + 22 + (72 - size) // 2 + inset
-        controls.append(image(left + inset, top, size - 2 * inset, size - 2 * inset, texture, ON_FOCUS, both(focus, condition)))
-        controls.append(image(left + inset, top, size - 2 * inset, size - 2 * inset, texture, BG if filled else color,
+        controls.append(image(left + inset, top + inset, size - 2 * inset, size - 2 * inset, texture, ON_FOCUS, both(focus, condition)))
+        controls.append(image(left + inset, top + inset, size - 2 * inset, size - 2 * inset, texture, BG if filled else color,
                               both("!" + focus, condition)))
     return controls
+
+
+def player_button(control_id, left, size, icons, onleft, onright, onclick=None, filled=False):
+    """A round button of the player bar, centered on its row."""
+    return round_button(control_id, left, BAR + 22 + (72 - size) // 2, size, icons, onleft, onright, onclick, filled, onup="300")
 
 
 def player_bar():
@@ -87,6 +93,8 @@ def player_bar():
     # Kodi groups conditions with square brackets.
     paused = "!Player.Playing | Player.Paused"
     playing_now = "Player.HasAudio"
+    # Music that comes by AirPlay plays from a pipe. Its cover is copied by gui.py: see AirPlayCover in kodi.py.
+    by_airplay = "String.StartsWith(Player.Filenameandpath,pipe://)"
     shuffle_on, repeat_all, repeat_one = "Playlist.IsRandom", "Playlist.IsRepeat", "Playlist.IsRepeatOne"
     center = 960
     buttons = (
@@ -108,7 +116,8 @@ def player_bar():
         panel(24, BAR, 1872, 160, SURFACE),
         panel(48, BAR + 16, 128, 128, RAISED),
         image(80, BAR + 48, 64, 64, "note.png", TEXT3),
-        image(48, BAR + 16, 128, 128, "$INFO[Player.Art(thumb)]", None, playing_now, keep=True),
+        image(48, BAR + 16, 128, 128, "$INFO[Player.Art(thumb)]", None, playing_now + " + !" + by_airplay, keep=True),
+        image(48, BAR + 16, 128, 128, "$INFO[Window.Property(airplay_cover)]", None, by_airplay, keep=True),
         label(200, BAR + 30, 480, 44, "$INFO[MusicPlayer.Title]", "font13", TEXT, playing_now, scroll=True),
         label(200, BAR + 74, 480, 36, "$INFO[MusicPlayer.Artist]", "font12", TEXT2, playing_now),
         label(200, BAR + 30, 480, 80, f"$ADDON[{ADDON_ID} 30023]", "font12", TEXT3, "!" + playing_now),
@@ -157,11 +166,73 @@ def main_screen():
         spaces=0)
 
 
+def now_playing_screen():
+    """The music that comes by AirPlay: the cover large on the left, and on the right the phone that sends it, the song,
+    its progress and the buttons. The cover also tints the whole screen. Set up and handled in nowplaying.py."""
+    # The song, its cover and whether it is paused are properties of the window, set by nowplaying.py from airplay.Song:
+    # Kodi does not know when the phone pauses, and keeps the cover of every song in the same file.
+    has_cover = "!String.IsEmpty(Window.Property(cover))"
+    paused = "String.IsEqual(Window.Property(paused),true)"
+    known = "!String.IsEmpty(MusicPlayer.Duration) + String.StartsWith(Player.Filenameandpath,pipe://)"
+    left, width = 880, 880
+    middle = 790  # vertical center of the buttons
+    previous, play, following, settings = NOW_BUTTONS, NOW_BUTTONS + 1, NOW_BUTTONS + 2, NOW_BUTTONS + 3
+    buttons = (
+        round_button(previous, left, middle - 44, 88, [("previous.png", None, TEXT)], "noop", play, "PlayerControl(Previous)")
+        + round_button(play, left + 120, middle - 56, 112, [("pause.png", "!" + paused, TEXT), ("play.png", paused, TEXT)],
+                       previous, following, filled=True)
+        + round_button(following, left + 264, middle - 44, 88, [("next.png", None, TEXT)], play, settings, "PlayerControl(Next)")
+        + round_button(settings, left + width - 88, middle - 44, 88, [("gear.png", None, TEXT2)], following, "noop"))
+    return join(
+        image(0, 0, 1920, 1080, "white.png", BG),
+        "<!-- The cover, stretched over the screen and darkened, tints it with its colors. -->",
+        f"""<control type="image">
+  <left>0</left>
+  <top>0</top>
+  <width>1920</width>
+  <height>1080</height>
+  <aspectratio>scale</aspectratio>
+  <texture colordiffuse="40FFFFFF">$INFO[Window.Property(cover)]</texture>
+  <visible>{has_cover}</visible>
+</control>""",
+        image(0, 0, 1920, 1080, "white.png", "B30E0F11", has_cover),
+        image(56, 30, 56, 56, "logo.png"),
+        label(1360, 28, 500, 60, "$INFO[System.Time]", "font32_title", TEXT2, align="right"),
+        "<!-- Cover, or a note when the phone sends none -->",
+        panel(160, 200, 640, 640, RAISED),
+        image(400, 440, 160, 160, "note.png", TEXT3, "!" + has_cover),
+        image(160, 200, 640, 640, "$INFO[Window.Property(cover)]", None, has_cover, keep=True),
+        "<!-- The phone that sends the music, set in nowplaying.py, and whether it is paused -->",
+        image(left, 250, 44, 44, "airplay.png", ACCENT),
+        label(left + 60, 240, width - 60, 64, "$INFO[Window.Property(source)]", "font25_title", ACCENT, "!" + paused),
+        label(left + 60, 240, width - 60, 64, f"$INFO[Window.Property(source)]  ·  $ADDON[{ADDON_ID} 30072]", "font25_title", ACCENT, paused),
+        label(left, 316, width, 90, "$INFO[Window.Property(title)]", "font52_title", TEXT, scroll=True),
+        label(left, 410, width, 60, "$INFO[Window.Property(artist)]", "font37", TEXT),
+        label(left, 474, width, 50, "$INFO[Window.Property(album)]", "font13", TEXT2),
+        f"""<control type="progress">
+  <left>{left}</left>
+  <top>612</top>
+  <width>{width}</width>
+  <height>8</height>
+  <texturebg colordiffuse="{RAISED2}">white.png</texturebg>
+  <midtexture colordiffuse="{ACCENT}">white.png</midtexture>
+  <info>Player.Progress</info>
+  <visible>{known}</visible>
+</control>""",
+        label(left, 634, 300, 40, "$INFO[MusicPlayer.Time]", "font12", TEXT2, known),
+        label(left + width - 300, 634, 300, 40, "$INFO[MusicPlayer.Duration]", "font12", TEXT2, known, align="right"),
+        *buttons,
+        label(160, 960, 1600, 44, f"$ADDON[{ADDON_ID} 30073]", "font12", TEXT3),
+        spaces=0)
+
+
 def main():
     skin.ADDON_ID, skin.GENERATOR = ADDON_ID, "generate_easy_music_skin.py"
     files = {
         "script-easy-music-main.xml": window("Main screen: toolbar and playlists on the left, songs on the right, the player at the bottom.",
                                              200, main_screen()),
+        "script-easy-music-nowplaying.xml": window("Music that comes by AirPlay: the cover, the song, the phone that sends it and its buttons.",
+                                                   NOW_BUTTONS + 1, now_playing_screen()),
     }
     folder = skin.skin_folder(ADDON_ID)
     os.makedirs(folder, exist_ok=True)

@@ -47,6 +47,10 @@ msgctxt "#30015"
 msgid "No song matches \"{0}\"."
 msgstr "Nenhuma música encontrada para \"{0}\"."
 
+msgctxt "#30016"
+msgid "AirPlay"
+msgstr "AirPlay"
+
 msgctxt "#30020"
 msgid "OK: play  ·  Hold OK: options  ·  Down after the last song: the player"
 msgstr "OK: tocar  ·  Segure OK: opções  ·  Baixo depois da última música: o player"
@@ -162,3 +166,103 @@ msgstr "Tamanho"
 msgctxt "#30055"
 msgid "Location"
 msgstr "Local"
+
+msgctxt "#30060"
+msgid "AirPlay"
+msgstr "AirPlay"
+
+msgctxt "#30061"
+msgid "Open Easy Music when music comes by AirPlay"
+msgstr "Abrir o Easy Music quando chegar música por AirPlay"
+
+msgctxt "#30062"
+msgid "Give the TV its volume back when AirPlay ends"
+msgstr "Devolver o volume da TV quando o AirPlay terminar"
+
+msgctxt "#30063"
+msgid "Repair AirPlay when Kodi starts before the network"
+msgstr "Consertar o AirPlay quando o Kodi iniciar antes da rede"
+
+msgctxt "#30064"
+msgid "Receive music by AirPlay"
+msgstr "Receber música por AirPlay"
+
+msgctxt "#30065"
+msgid "Name in AirPlay"
+msgstr "Nome no AirPlay"
+
+msgctxt "#30066"
+msgid "The phone's volume controls the sound"
+msgstr "O volume do celular controla o som"
+
+msgctxt "#30067"
+msgid "On"
+msgstr "Ligado"
+
+msgctxt "#30068"
+msgid "Off"
+msgstr "Desligado"
+
+msgctxt "#30069"
+msgid "How to play from an iPhone"
+msgstr "Como tocar do iPhone"
+
+msgctxt "#30070"
+msgid "{0} · AirPlay"
+msgstr "{0} · AirPlay"
+
+msgctxt "#30072"
+msgid "Paused"
+msgstr "Pausado"
+
+msgctxt "#30073"
+msgid "Previous, pause and next also control the phone  ·  Back: close"
+msgstr "Anterior, pausar e próxima também controlam o celular  ·  Voltar: fechar"
+
+msgctxt "#30074"
+msgid "Now playing by AirPlay"
+msgstr "Tocando agora por AirPlay"
+
+msgctxt "#30075"
+msgid "{0} is the name of this device in Kodi. Phones show it in AirPlay, and Kodi also uses it for UPnP, its web interface and remote apps such as Kore. Change it?"
+msgstr "{0} é o nome deste aparelho no Kodi. Os celulares mostram esse nome no AirPlay, e o Kodi também o usa no UPnP, na interface web e em apps de controle remoto como o Kore. Mudar?"
+
+msgctxt "#30076"
+msgid "Change"
+msgstr "Mudar"
+
+msgctxt "#30077"
+msgid "Name of this device"
+msgstr "Nome deste aparelho"
+
+msgctxt "#30078"
+msgid "Phones show {0} in AirPlay in a few seconds. The web interface and remote apps show it after Kodi restarts."
+msgstr "Os celulares mostram {0} no AirPlay em alguns segundos. A interface web e os apps de controle remoto mostram depois que o Kodi reiniciar."
+
+msgctxt "#30079"
+msgid "AirPlay is off"
+msgstr "AirPlay desligado"
+
+msgctxt "#30080"
+msgid "Turn off AirPlay? The music that comes from the phone stops, and phones no longer see {0}."
+msgstr "Desligar o AirPlay? A música que vem do celular para, e os celulares deixam de ver {0}."
+
+msgctxt "#30081"
+msgid "Turn off"
+msgstr "Desligar"
+
+msgctxt "#30082"
+msgid "AirPlay is on: choose {0} in AirPlay"
+msgstr "AirPlay ligado: escolha {0} no AirPlay"
+
+msgctxt "#30083"
+msgid "[B]On an iPhone or iPad[/B][CR]1. Connect it to the same Wi-Fi as this device.[CR]2. In Spotify, Apple Music or any other app, select the AirPlay icon, or open the Control Center, hold the music controls and select the AirPlay icon.[CR]3. Choose [B]{0}[/B]. The music plays here, and Easy Music shows its cover, title and artist.[CR][CR][B]While it plays[/B][CR]Pause, previous and next work on the phone and on the screen of Easy Music. The phone's volume sets the volume here, unless that is turned off, and Easy Music gives the TV its volume back when AirPlay ends.[CR][CR][B]To stop[/B][CR]Choose the iPhone again in AirPlay. A Mac works the same way, from the AirPlay icon of the Music app or of Control Center.[CR][CR]The phone sends the sound, so AirPlay works with every app and every account, Spotify Family included."
+msgstr "[B]No iPhone ou iPad[/B][CR]1. Conecte-o ao mesmo Wi-Fi deste aparelho.[CR]2. No Spotify, no Apple Music ou em qualquer outro app, toque no ícone do AirPlay, ou abra a Central de Controle, toque e segure os controles de música e toque no ícone do AirPlay.[CR]3. Escolha [B]{0}[/B]. A música toca aqui, e o Easy Music mostra a capa, o título e o artista.[CR][CR][B]Enquanto toca[/B][CR]Pausar, anterior e próxima funcionam no celular e na tela do Easy Music. O volume do celular define o volume daqui, a não ser que isso esteja desligado, e o Easy Music devolve o volume da TV quando o AirPlay termina.[CR][CR][B]Para parar[/B][CR]Escolha o iPhone de novo no AirPlay. Num Mac é igual, pelo ícone do AirPlay do app Música ou da Central de Controle.[CR][CR]O celular envia o som, então o AirPlay funciona com qualquer app e qualquer conta, inclusive o Spotify Premium Família."
+
+msgctxt "#30084"
+msgid "The phone's volume no longer changes the volume here: AirPlay plays at the volume of Kodi."
+msgstr "O volume do celular não muda mais o volume daqui: o AirPlay toca no volume do Kodi."
+
+msgctxt "#30090"
+msgid "Choose {0} in AirPlay"
+msgstr "Escolha {0} no AirPlay"

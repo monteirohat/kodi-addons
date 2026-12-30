@@ -146,6 +146,16 @@ def folders(d, p):
     d.rounded_rectangle((p(42), p(64), p(86), p(76)), radius=p(4), fill=0)
 
 
+def airplay(d, p):
+    """The sign of AirPlay audio: two rings open at the bottom, over a triangle."""
+    for radius in (52, 30):
+        d.arc((p(64 - radius), p(58 - radius), p(64 + radius), p(58 + radius)), start=128, end=412, fill=255, width=p(11))
+    d.ellipse((p(56), p(50), p(72), p(66)), fill=255)
+    # A gap around the triangle, cut out of the rings.
+    d.polygon([(p(64), p(68)), (p(116), p(126)), (p(12), p(126))], fill=0)
+    d.polygon([(p(64), p(82)), (p(102), p(124)), (p(26), p(124))], fill=255)
+
+
 def main():
     os.makedirs(MEDIA, exist_ok=True)
     render(512, 512, lambda d, s: mark(d, 0, 8 * s, 512 * s), BG).save(os.path.join(RESOURCES, "icon.png"), optimize=True)
@@ -154,13 +164,13 @@ def main():
     for name, paint in (("note.png", note), ("playing.png", playing), ("previous.png", previous), ("next.png", next_song),
                         ("play.png", play), ("pause.png", pause), ("shuffle.png", shuffle), ("repeat.png", repeat),
                         ("repeat-one.png", lambda d, p: repeat(d, p, True)), ("heart.png", heart),
-                        ("heart-outline.png", heart_outline), ("folders.png", folders)):
+                        ("heart-outline.png", heart_outline), ("folders.png", folders), ("airplay.png", airplay)):
         glyph(name, paint)
     # Shared textures and icons of the Monteiro add-ons.
     channels = os.path.join(ROOT, "script.m3u.channels", "resources", "skins", "default", "media")
     picture = os.path.join(ROOT, "script.easy.picture", "resources", "skins", "default", "media")
     movies = os.path.join(ROOT, "script.m3u.movies", "resources", "skins", "default", "media")
-    for folder, names in ((channels, ["white.png", "panel.png", "search.png"]), (picture, ["refresh.png"]), (movies, ["circle.png"])):
+    for folder, names in ((channels, ["white.png", "panel.png", "search.png", "gear.png"]), (picture, ["refresh.png"]), (movies, ["circle.png"])):
         for name in names:
             shutil.copy2(os.path.join(folder, name), os.path.join(MEDIA, name))
 
