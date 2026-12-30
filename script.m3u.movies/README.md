@@ -16,7 +16,7 @@ Easy Movie is a Kodi add-on that shows the movies and series of your M3U lists a
 - The details of a movie or series that is downloaded show a green check, and so do its downloaded episodes.
 - Download torrents from magnet links, `.torrent` files or the catalog, and the direct links of the catalog, into a folder you choose, with a download list that shows progress, speed, time left and the free space of the folder.
 - Add folders with your own video files, on the SD card, a USB drive or a network share. Posters and details come from Cinemeta, and files can be renamed or deleted from the catalog.
-- Playback controls in the style of streaming apps: play and pause between back and forward 10 seconds, and the subtitle and audio tracks in a side panel. Near the end of an episode, **Next episode** plays the next one.
+- Playback controls in the style of streaming apps: play and pause between back and forward 10 seconds, the speed, from 1x to 1.5x with the sound, and the subtitle and audio tracks in a side panel. Near the end of an episode, **Next episode** plays the next one.
 - Subtitles from [OpenSubtitles](https://www.opensubtitles.org), turned on automatically in your language when a movie has none, with no account needed.
 - When a movie fails to open, or stops right after starting, Easy Movie offers to remove it.
 - **Check movies** tests a whole genre at once and removes the movies that do not respond.
@@ -111,7 +111,7 @@ The groups start with **Continue watching**, with movies stopped midway and seri
 
 ### Playback controls
 
-Movies and episodes play with the controls of Easy Movie, in the style of streaming apps. They show the title, a time bar, **Subtitles** and **Audio** on the sides, and play and pause between back and forward 10 seconds. The controls hide after 5 seconds without a key, and stay while the movie is paused.
+Movies and episodes play with the controls of Easy Movie, in the style of streaming apps, and so do the direct links of the catalog. They show the title, a time bar, **Subtitles** and **Audio** on the sides, play and pause between back and forward 10 seconds, and the speed before **Audio**. The controls hide after 5 seconds without a key, and stay while the movie is paused.
 
 | Key | Controls hidden | Controls shown |
 | --- | --- | --- |
@@ -123,6 +123,20 @@ Movies and episodes play with the controls of Easy Movie, in the style of stream
 In the last minute of an episode, or the last tenth of a short one, the controls show with **Next episode** above the time bar, with the season and number of the next episode of your lists, when there is one. It has the focus, so **OK** plays it, and the controls stay while it is offered, also after a skip with the arrows. **Back** hides the controls, and showing them again brings the button back, with the focus, until the episode ends. From the other buttons, **Up** reaches it. The next episode starts where it stopped when it was started before. When the episode ends, the next one plays by itself, without leaving the video, and the button counts down the seconds until then. It is queued in the video playlist of Kodi when the episode starts, so Kodi goes on to it as with any playlist, and the button skips to the end of the episode for the same. To leave the series, stop the episode instead, with **Back** or **Stop**. An episode that stops before its end, as an incomplete file, does not lead to the next. Turn off **Play the next episode when one ends** in the settings to only offer the button.
 
 **Subtitles** lists the subtitles of the video and subtitle files next to it, such as `Movie.pt-BR.srt`, with **Off** first. **Audio** lists the audio tracks, such as the Portuguese and English tracks of a dual audio release. The current track has a check mark. Select a track with **OK**, or close the panel with **Back**.
+
+The speed button shows the speed of the video, as **1x**. Each **OK** goes on to the next speed, **1.25x**, **1.5x** and back to **1x**, and the video plays at the speed shown once the presses stop, so going from 1x to 1.5x does not play 1.25x on the way. The sound keeps its pitch, without the chipmunk voices. Each movie starts at **1x**. The next episode that follows on its own, or with **Next episode**, keeps the speed of the one before, and an episode opened from its series starts at **1x** again. A live stream, which has no duration, has no speed button, and the arrows go past it.
+
+Kodi changes the speed with the sound only with **Sync playback to display** on, in **Settings > Player > Videos**. When it is off, choosing a speed other than 1x turns it on while the speed is in use, and the video goes on from where it was, as Kodi opens its audio track again to take the setting. It is turned back off when the playback ends: when you stop the video or open another title, or when the last episode ends with no next one following. It stays on through a return to 1x and through the next episodes that follow, so the audio track is opened again only once. The setting applies to all of Kodi, which does not use passthrough audio with it, as it may resample the sound, so it is not left on for live channels and music. When it was already on, Easy Movie leaves it on. When Kodi or Easy Movie stopped before the end of the playback, as after a crash, it is turned off when Kodi or Easy Movie start again, or after a minute without video. Kodi keeps the sound up to 1.5x. To also offer **2x**, raise that limit in the `advancedsettings.xml` file of Kodi, in its `userdata` folder, and restart Kodi:
+
+```xml
+<advancedsettings>
+  <video>
+    <maxtempo>2.1</maxtempo>
+  </video>
+</advancedsettings>
+```
+
+Kodi takes a `maxtempo` from 1.5 to 2.1, and plays at speeds below it, so 2x needs more than 2. A device that cannot decode the video twice as fast drops frames at 2x. **Fast forward** on the remote also plays faster, from 2x, but without the sound.
 
 Turn off **Easy Movie player controls** in the settings to use the controls of the Kodi skin instead.
 
@@ -210,7 +224,7 @@ When an addon that gives sources is installed, movie details have a **Sources** 
 Each source shows its file or release name, and whether it is a **Torrent** or a **Direct link**, with its quality, audio languages, size, seeds and addon when the addon gives them. Addons mark languages with flags, shown as language codes, as in `EN RU` or `PT-BR`.
 
 - **Torrent**: goes to [Downloads](#downloads), into the download folder. When it is a pack of a whole season or collection, only the chosen file is downloaded. Episodes chosen one by one from the same pack download together, each with its own row in **Downloads**. Nothing of the pack downloads until its details arrive, and then only the chosen files do, also when Easy Movie was closed meanwhile.
-- **Direct link**, with the play icon: OK offers **Watch now**, which plays it at once with the request headers the addon asks for, or **Download**. A download goes to [Downloads](#downloads), into the download folder, named after the title: an episode as `Series/Series S01E02.mp4`, a movie as `Movie (1999).mp4`. It continues after a lost connection and after Easy Movie closes, and shows in the catalog with the poster of its title once it ends. When the server does not answer, or the connection drops, it tries again by itself from where it stopped, five times over about 15 minutes, and shows **The connection failed, trying again** meanwhile, while the other downloads go on. A link that is gone fails at once. A live stream made of segments, as HLS, cannot be saved, and Easy Movie says so.
+- **Direct link**, with the play icon: OK offers **Watch now**, which plays it at once with the request headers the addon asks for and the [playback controls](#playback-controls), or **Download**. A download goes to [Downloads](#downloads), into the download folder, named after the title: an episode as `Series/Series S01E02.mp4`, a movie as `Movie (1999).mp4`. It continues after a lost connection and after Easy Movie closes, and shows in the catalog with the poster of its title once it ends. When the server does not answer, or the connection drops, it tries again by itself from where it stopped, five times over about 15 minutes, and shows **The connection failed, trying again** meanwhile, while the other downloads go on. A link that is gone fails at once. A live stream made of segments, as HLS, cannot be saved, and Easy Movie says so.
 
 **Left** or **Back** closes the panel. When the download folder has less free space than the torrent needs, Easy Movie names the folder, its free space and the size of the torrent, and offers **Change folder**.
 
@@ -300,7 +314,7 @@ Turn off **Open Easy Movie from the Movies menu** or **Open Easy Movie from the 
 | --- | --- | --- |
 | Open Easy Movie from the Movies menu | On | Open Easy Movie when **Movies** is selected in Kodi's main menu and the movie library is empty. |
 | Open Easy Movie from the TV shows menu | On | Open Easy Movie on the series when **TV shows** is selected and the TV show library is empty. |
-| Easy Movie player controls | On | Show the controls of Easy Movie over movies and episodes. Off uses the controls of the Kodi skin. |
+| Easy Movie player controls | On | Show the controls of Easy Movie over movies, episodes and the direct links of the catalog. Off uses the controls of the Kodi skin, without the speed button. |
 | Play the next episode when one ends | On | When an episode of your lists ends, play the next one. Off only offers it near the end. |
 | Download subtitles automatically | On | Turn on a subtitle from OpenSubtitles when a movie has none in the subtitle language. |
 | Subtitle language | Portuguese (Brazil) | Language of the online subtitles: Portuguese (Brazil), Portuguese, English or Spanish. English is also tried after the other languages. |
@@ -350,7 +364,7 @@ Easy Movie connects only to the addresses of your lists, streams and posters, to
 - Series are recognized by episode codes in the names. Episodes without a code are shown as movies.
 - Kodi's own dialogs, such as confirmations, selection lists and the keyboard, use the style of the current skin.
 - The catalog shows catalogs of movies, series and anime. Catalogs of live TV and catalogs that need a search or a genre are left out. Addon searches are not used yet: **Search** searches your lists and Cinemeta.
-- Direct links from addons play without saving progress, and their titles are not marked as watched. They also play with the controls of the Kodi skin.
+- Direct links from addons play without saving progress, and their titles are not marked as watched.
 - Online subtitles depend on the OpenSubtitles v3 service of Stremio, which may change. A subtitle of another release of the movie can be out of sync. Rare and very new titles may have none in Portuguese.
 - While a movie is paused, the Kodi skin also shows its own time bar at the top of the screen. Subtitles are drawn behind the playback controls while these are shown.
 
@@ -377,21 +391,21 @@ Easy Movie shares its design and most of its code with Easy Channel. Each add-on
 | `resources/lib/stremio.py` | Stremio addons: manifests, catalogs, details and sources. |
 | `resources/lib/torrents.py` | Torrent engine: starts Torrest and uses its API, and keeps the files chosen from packs downloading alone. |
 | `resources/bin/` | Torrest executables for each platform, with their license and checksums. |
-| `resources/lib/watcher.py` | Playback from the video playlist of Kodi, the next episode queued after each one, progress and failure detection. |
-| `resources/lib/controls.py` | Playback controls over the video, with the subtitle and audio tracks, the online subtitles and the next episode button. |
+| `resources/lib/watcher.py` | Playback from the video playlist of Kodi, the next episode queued after each one, progress and failure detection, and the direct links of the catalog. |
+| `resources/lib/controls.py` | Playback controls over the video, with the subtitle and audio tracks, the online subtitles, the speed and the next episode button. |
 | `resources/lib/subtitles.py` | OpenSubtitles search, ranking, file hash and download. |
 | `resources/lib/m3u.py` | M3U parsing and writing. |
 | `resources/lib/probe.py` | Stream checks. |
 | `resources/lib/github.py` | GitHub repository search. |
 | `resources/lib/storage.py` | Lists, cache, favorites and the catalog titles of Favorites, removed movies, progress, Cinemeta details and addons. |
-| `resources/lib/movies_menu.py` | Movies and TV shows menu service. |
+| `resources/lib/movies_menu.py` | Movies and TV shows menu service, which also turns off Sync playback to display when the speed button left it on. |
 | `resources/skins/default/` | Window layouts and textures. |
 
 Toolbar tools are declared in `TOOLS` in `resources/lib/gui.py`.
 
 The window layouts are generated by `tools/generate_m3u_movies_skin.py` in the repository root, which reuses the palette, toolbar, genres and managers of `tools/generate_m3u_channels_skin.py`. A palette change in the Easy Channel generator applies to both add-ons after running both scripts.
 
-The icon, fanart, header symbol and poster placeholder are drawn by `tools/generate_easy_movie_art.py`, with the colors and shapes of Easy Channel's artwork. It needs Pillow and the [Inter](https://rsms.me/inter/) font, released under the SIL Open Font License. Pass the folder that holds `Inter-Bold.ttf` and `Inter-Medium.ttf` as its argument.
+The icon, fanart, header symbol and poster placeholder are drawn by `tools/generate_easy_movie_art.py`, with the colors and shapes of Easy Channel's artwork, which also copies the next episode icon of Easy Music. It needs Pillow and the [Inter](https://rsms.me/inter/) font, released under the SIL Open Font License. Pass the folder that holds `Inter-Bold.ttf` and `Inter-Medium.ttf` as its argument.
 
 ## License
 

@@ -1268,3 +1268,23 @@ msgstr ""
 msgctxt "#30393"
 msgid "OpenSubtitles could not be reached. Choose to search again"
 msgstr ""
+
+msgctxt "#30394"
+msgid "1x"
+msgstr ""
+
+msgctxt "#30395"
+msgid "1.25x"
+msgstr ""
+
+msgctxt "#30396"
+msgid "1.5x"
+msgstr ""
+
+msgctxt "#30397"
+msgid "2x"
+msgstr ""
+
+msgctxt "#30398"
+msgid "Kodi cannot change the speed of this video"
+msgstr ""

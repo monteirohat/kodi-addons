@@ -1,4 +1,4 @@
-"""Playback controls over the video: play and pause, back and forward 10 seconds, subtitles and audio.
+"""Playback controls over the video: play and pause, back and forward 10 seconds, subtitles, audio and the speed.
 
 The window stays open while a movie plays, so it gets the keys of the remote. Keys it does not use, such as
 volume, play and stop, go on to Kodi.
@@ -9,6 +9,7 @@ import os
 import shutil
 import threading
 import time
+from xml.etree import ElementTree
 
 import xbmc
 import xbmcaddon
@@ -36,6 +37,7 @@ ACTION_SHOW = (11, 12, 24, 68, 77, 78, 117, 229)
 SUBTITLES, BACK, PLAY, FORWARD, AUDIO, NEXT = 201, 202, 203, 204, 205, 206
 # The time bar takes the focus while the arrows skip, so they do not move between the buttons. It is drawn thicker then.
 TIME_BAR = 207
+SPEED = 208
 PROGRESS, PROGRESS_FOCUSED, TRACKS = 300, 301, 400
 SKIP = 10
 # Seconds without keys before the controls hide, and before the time bar of a skip hides.
@@ -46,6 +48,18 @@ SEEK_DELAY = 0.6
 SEEK_SETTLE = 2
 # The next episode is offered in the last minute of an episode, or in its last tenth when it is short.
 NEXT_BEFORE, NEXT_SHARE = 60, 0.1
+# The speeds of the speed button, with their labels. Kodi keeps the sound at speeds above 0.75 and below 1.55, or below
+# the maxtempo of advancedsettings.xml, from 1.5 to 2.1, so 2x is offered only with a maxtempo above 2. See
+# CProcessInfo::IsTempoAllowed and CAdvancedSettings in the source of Kodi.
+SPEEDS = ((1.0, 30394), (1.25, 30395), (1.5, 30396), (2.0, 30397))
+MAX_TEMPO, MAX_TEMPO_RANGE = 1.55, (1.5, 2.1)
+# Kodi changes the speed only with Sync playback to display on, and takes the setting when it opens an audio track.
+SYNC_SETTING = "videoplayer.usedisplayasclock"
+# Marks that Easy Movie turned the setting on, so it turns it off again when the playback ends, or when Kodi or Easy
+# Movie start after that end was missed, as after a crash. A setting that was on before is left on.
+SYNC_MARKER = os.path.join(xbmcvfs.translatePath(ADDON.getAddonInfo("profile")), "sync_display_on")
+# Presses of the speed button within this many seconds go on to the next speed without playing the ones between.
+SPEED_DELAY = 0.8
 LANGUAGES = {"por": 30330, "pt": 30330, "pob": 30331, "pb": 30331, "pt-br": 30331, "eng": 30332, "en": 30332,
              "spa": 30333, "es": 30333, "fre": 30334, "fra": 30334, "fr": 30334, "ita": 30335, "it": 30335,
              "ger": 30336, "deu": 30336, "de": 30336, "jpn": 30337, "ja": 30337, "kor": 30338, "ko": 30338,
@@ -136,6 +150,122 @@ def notify(message, heading=None):
 def wanted_languages():
     orders = subtitles.LANGUAGE_ORDERS
     return orders[min(max(ADDON.getSettingInt("subtitle_language"), 0), len(orders) - 1)]
+
+
+# Speed
+
+def max_tempo():
+    """The speed Kodi plays below with sound: 1.55, or the maxtempo of advancedsettings.xml, which Kodi reads when it
+    starts, when it is higher."""
+    try:
+        root = ElementTree.parse(xbmcvfs.translatePath("special://userdata/advancedsettings.xml")).getroot()
+        low, high = MAX_TEMPO_RANGE
+        return max(MAX_TEMPO, min(max(float(root.findtext("video/maxtempo")), low), high))
+    except (OSError, ElementTree.ParseError, TypeError, ValueError):
+        return MAX_TEMPO
+
+
+def next_speed(speed):
+    """The speed after speed on the speed button, and 1x after the last one."""
+    top = max_tempo()
+    choices = [value for value, _ in SPEEDS if value < top]
+    position = next((index for index, value in enumerate(choices) if abs(value - speed) < 0.01), -1)
+    return choices[(position + 1) % len(choices)]
+
+
+def speed_label(speed):
+    """The speed as the button shows it, as 1.5x. Never empty, which would hide the button."""
+    string_id = next((string_id for value, string_id in SPEEDS if abs(value - speed) < 0.01), None)
+    return (text(string_id) if string_id else "") or "%gx" % speed
+
+
+def playing_tempo():
+    """The speed Kodi plays at, or None while paused, forwarding or rewinding."""
+    if not xbmc.getCondVisibility("Player.Playing"):
+        return None
+    try:
+        return float(xbmc.getInfoLabel("Player.PlaySpeed"))
+    except ValueError:
+        return None
+
+
+def tempo_enabled(monitor, seconds):
+    """Whether Kodi can change the speed of the video playing, waiting up to seconds for it."""
+    end = time.time() + seconds
+    while not xbmc.getCondVisibility("Player.TempoEnabled"):
+        if time.time() >= end or monitor.waitForAbort(0.1):
+            return False
+    return True
+
+
+def allow_tempo(monitor):
+    """Turn on Sync playback to display, which Kodi needs to change the speed, until the playback ends, see
+    restore_sync. Then open the audio track again, since Kodi takes the setting when it opens a track. The video goes on
+    from where it is. Returns whether Kodi can then change the speed of the video."""
+    # The mark comes first, so the setting is turned off again even when Easy Movie stops right after.
+    try:
+        os.makedirs(os.path.dirname(SYNC_MARKER), exist_ok=True)
+        with open(SYNC_MARKER, "w") as marker:
+            marker.write(time.strftime("%Y-%m-%d %H:%M:%S"))
+    except OSError as error:
+        xbmc.log("Easy Movie: the speed is not changed, as its mark could not be saved: %s" % error, xbmc.LOGWARNING)
+        return False
+    if rpc("Settings.SetSettingValue", setting=SYNC_SETTING, value=True) is None:
+        forget_sync()
+        return False
+    xbmc.log("Easy Movie: Sync playback to display turned on while the speed is changed", xbmc.LOGINFO)
+    player_id = video_player()
+    audio = (rpc("Player.GetProperties", playerid=player_id, properties=["currentaudiostream"]) or {}).get("currentaudiostream")
+    if audio and "index" in audio:
+        rpc("Player.SetAudioStream", playerid=player_id, stream=audio["index"])
+    return tempo_enabled(monitor, 4)
+
+
+def forget_sync():
+    try:
+        os.remove(SYNC_MARKER)
+    except OSError:
+        pass
+
+
+def restore_sync():
+    """Turn Sync playback to display off again at the end of a playback, when Easy Movie turned it on. It stays on
+    through a return to 1x and the next episodes that follow, so the audio track is opened again only once."""
+    if not os.path.exists(SYNC_MARKER):
+        return
+    rpc("Settings.SetSettingValue", setting=SYNC_SETTING, value=False)
+    forget_sync()
+    xbmc.log("Easy Movie: Sync playback to display turned off again", xbmc.LOGINFO)
+
+
+def restore_leftover():
+    """Turn off Sync playback to display left on by a playback whose end was missed, as when Kodi or Easy Movie stopped
+    meanwhile. Not while a video plays, which may be one of Easy Movie at another speed."""
+    if os.path.exists(SYNC_MARKER) and not xbmc.getCondVisibility("Player.HasVideo"):
+        restore_sync()
+
+
+def set_tempo(speed, monitor):
+    """Play the video at speed, keeping its sound. Returns the speed Kodi plays at, or None when it was paused
+    meanwhile, to try again."""
+    if (rpc("Settings.GetSettingValue", setting=SYNC_SETTING) or {}).get("value"):
+        # Kodi does not change the speed of a live stream, nor of a video it does not know the length of.
+        allowed = tempo_enabled(monitor, 3)
+    else:
+        allowed = allow_tempo(monitor)
+    if not allowed:
+        return 1.0
+    # The tempo must go as a decimal number, which Kodi takes for a speed, as in 1.0.
+    if rpc("Player.SetTempo", playerid=video_player(), tempo=float(speed)) is None:
+        return playing_tempo()
+    tempo = None
+    for _ in range(20):
+        tempo = playing_tempo()
+        if tempo is not None and abs(tempo - speed) < 0.01:
+            return speed
+        if monitor.waitForAbort(0.1):
+            break
+    return tempo
 
 
 class OnlineSubtitles:
@@ -258,6 +388,12 @@ class PlayerControls(xbmcgui.WindowXMLDialog):
         self.online = kwargs.get("online")
         # The (season, number) of the next episode, and what plays it, when there is one.
         self.following, self.on_next = kwargs.get("following"), kwargs.get("on_next")
+        # The speed chosen with the speed button, which on_speed is told of, and the speed Kodi plays at. Kodi starts
+        # each video at 1x, and the speed chosen is set once the presses stop.
+        self.speed, self.applied = kwargs.get("speed") or 1.0, 1.0
+        self.on_speed = kwargs.get("on_speed")
+        self.speed_at = 0
+        self.applying = False
         # Whether the next episode is offered. It shows with the controls.
         self.offering = False
         # Whether the subtitles panel shows the online search still running.
@@ -334,6 +470,11 @@ class PlayerControls(xbmcgui.WindowXMLDialog):
                     pass
             if self.panel == "subtitles" and self.online_waiting and self.online.results is not None:
                 self.open_panel("subtitles", self.track_list.getSelectedPosition())
+            if not self.applying and abs(self.speed - self.applied) >= 0.01 and now - self.speed_at > SPEED_DELAY \
+                    and not xbmc.getCondVisibility("Player.Paused"):
+                # Kodi takes the speed only while it plays, and keeps it through pauses and skips.
+                self.applying = True
+                threading.Thread(target=self.apply_speed, daemon=True).start()
             if self.on_next:
                 self.offer_next()
             if not self.mode:
@@ -355,7 +496,8 @@ class PlayerControls(xbmcgui.WindowXMLDialog):
             return
         offering = total > 0 and 0 < total - position <= min(NEXT_BEFORE, total * NEXT_SHARE)
         if offering:
-            self.label_next(int(total - position) + 1 if autoplay() else None)
+            # The seconds left, which go faster at a higher speed.
+            self.label_next(int((total - position) / max(self.applied, 0.5)) + 1 if autoplay() else None)
         if offering == self.offering:
             return
         self.offering = offering
@@ -389,6 +531,8 @@ class PlayerControls(xbmcgui.WindowXMLDialog):
                 position = self.shown_target
         self.setProperty("elapsed", clock(position))
         self.setProperty("duration", clock(total) if total else "")
+        # A live stream, which has no length, plays only at 1x, without the speed button.
+        self.setProperty("speed", speed_label(self.speed) if total else "")
         for control in (self.progress, self.progress_focused):
             control.setPercent(100.0 * position / total if total else 0)
 
@@ -437,6 +581,8 @@ class PlayerControls(xbmcgui.WindowXMLDialog):
             self.player.pause()
         elif control_id in (BACK, FORWARD):
             self.skip(-SKIP if control_id == BACK else SKIP)
+        elif control_id == SPEED:
+            self.choose_speed(next_speed(self.speed))
         elif control_id in (SUBTITLES, AUDIO):
             self.open_panel("subtitles" if control_id == SUBTITLES else "audio")
 
@@ -453,6 +599,30 @@ class PlayerControls(xbmcgui.WindowXMLDialog):
             self.seek_target = min(max(position + seconds, 0), max(total - 1, 0))
             self.seek_at = time.time()
         self.update_time()
+
+    # Speed
+
+    def choose_speed(self, speed):
+        """Show the speed on the button at once. The loop sets it once the presses stop."""
+        self.speed, self.speed_at = speed, time.time()
+        self.setProperty("speed", speed_label(speed))
+        if self.on_speed:
+            self.on_speed(speed)
+
+    def apply_speed(self):
+        speed = self.speed
+        try:
+            tempo = set_tempo(speed, self.monitor)
+            if tempo is None or self.closed:
+                return
+            self.applied = tempo
+            # When Kodi did not take the speed, the button shows the one it plays at, unless another was chosen
+            # meanwhile.
+            if abs(tempo - speed) >= 0.01 and self.speed == speed:
+                notify(text(30398))
+                self.choose_speed(tempo)
+        finally:
+            self.applying = False
 
     # Subtitles and audio
 
@@ -549,10 +719,11 @@ class PlayerControls(xbmcgui.WindowXMLDialog):
         self.focus(SUBTITLES if kind == "subtitles" else AUDIO)
 
 
-def open_controls(player, title, detail="", online=None, following=None, on_next=None):
+def open_controls(player, title, detail="", online=None, following=None, on_next=None, speed=1.0, on_speed=None):
     """Show the controls over the video that just started. Returns the window, to close with shutdown. following is
-    the (season, number) of the next episode, which on_next plays, offered near the end of an episode."""
+    the (season, number) of the next episode, which on_next plays, offered near the end of an episode. The video plays
+    at speed, and on_speed is told of the speeds chosen."""
     window = PlayerControls("script-m3u-movies-player.xml", PATH, "default", "1080i", player=player, title=title, detail=detail,
-                            online=online, following=following, on_next=on_next)
+                            online=online, following=following, on_next=on_next, speed=speed, on_speed=on_speed)
     threading.Thread(target=window.doModal, daemon=True).start()
     return window

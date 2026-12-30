@@ -1268,3 +1268,23 @@ msgstr "A conexão falhou, tentando de novo ({0} de {1})"
 msgctxt "#30393"
 msgid "OpenSubtitles could not be reached. Choose to search again"
 msgstr "Não foi possível falar com o OpenSubtitles. Escolha para buscar de novo"
+
+msgctxt "#30394"
+msgid "1x"
+msgstr "1x"
+
+msgctxt "#30395"
+msgid "1.25x"
+msgstr "1,25x"
+
+msgctxt "#30396"
+msgid "1.5x"
+msgstr "1,5x"
+
+msgctxt "#30397"
+msgid "2x"
+msgstr "2x"
+
+msgctxt "#30398"
+msgid "Kodi cannot change the speed of this video"
+msgstr "O Kodi não consegue mudar a velocidade deste vídeo"

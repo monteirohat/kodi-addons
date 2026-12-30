@@ -19,7 +19,7 @@ import xbmc
 import xbmcvfs
 
 from resources.lib import cinemeta, direct, downloads, drives, folders, gui, m3u, series, storage, stremio, torrents
-from resources.lib.watcher import Watcher
+from resources.lib.watcher import OPEN_TIMEOUT, Watcher
 
 
 # Sources listed for the assistant, kept so that a later call, which is a new run of this script, can download or play
@@ -577,7 +577,7 @@ def play(arguments):
             raise Failure("A torrent plays once it is downloaded: download it with movies_download, and play it from the "
                           "library when it is done.")
         chosen = dict(source, title=handle["title"], poster=handle["origin"].get("poster", ""))
-        return Answer({"playing": handle["title"], "from": source["addon"]}, lambda: gui.play_source(chosen))
+        return Answer({"playing": handle["title"], "from": source["addon"]}, lambda: watch_link(chosen))
     library = Library()
     if IMDB_ID.match(key):
         kind, meta = catalog_meta(key)
@@ -629,6 +629,22 @@ def watch(entry, show, start):
         watcher.play_channel(entry, start, subtitles)
         while not monitor.waitForAbort(1):
             if watcher.watched is None and not watcher.isPlaying():
+                break
+    finally:
+        watcher.shutdown()
+
+
+def watch_link(source):
+    """Play a direct link with the controls of Easy Movie, and stay until it is over, since the watcher needs this
+    script to run."""
+    watcher = Watcher(lambda watched: None, lambda watched, position, total, finished: None)
+    monitor = xbmc.Monitor()
+    opened = time.time()
+    try:
+        gui.play_source(source, watcher)
+        while not monitor.waitForAbort(1):
+            # Kodi gives up on a link that does not open well before.
+            if not watcher.isPlaying() and (watcher.link is None or time.time() - opened > OPEN_TIMEOUT):
                 break
     finally:
         watcher.shutdown()

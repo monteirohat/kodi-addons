@@ -318,8 +318,8 @@ def sources_screen():
 
 
 def player_screen():
-    """Playback controls over the video: the time bar, play and pause between back and forward 10 seconds, and
-    subtitles and audio, which open their tracks in a panel from the right. controls.py sets Window.Property(mode) to
+    """Playback controls over the video: the time bar, play and pause between back and forward 10 seconds, the speed,
+    and subtitles and audio, which open their tracks in a panel from the right. controls.py sets Window.Property(mode) to
     bar while the arrows skip, or full while they move between the buttons. Both show all of the controls."""
     shown = "!String.IsEmpty(Window.Property(mode))"
     tracks_open = "!String.IsEmpty(Window.Property(panel))"
@@ -355,27 +355,34 @@ def player_screen():
   <label></label>
 </control>""", *drawn, spaces=0)
 
-    def text_button(control_id, left, string_id, icon, onleft, onright):
+    def text_button(control_id, left, string_id, icon, onleft, onright, width=340, text=None, condition=None):
+        """A button with an icon and a label: string_id, or the text of an info label. Without icon, the label alone,
+        centered. With condition, it shows only then, and the arrows go past it while it is hidden."""
         focus = has(control_id)
-        return join(f"""<control type="button" id="{control_id}">
+        text = text or f"$ADDON[{ADDON_ID} {string_id}]"
+        button = f"""<control type="button" id="{control_id}">
   <left>{left}</left>
   <top>920</top>
-  <width>340</width>
+  <width>{width}</width>
   <height>84</height>
   <onup>206</onup>
   <ondown>noop</ondown>
   <onleft>{onleft}</onleft>
   <onright>{onright}</onright>
   <font>font13</font>
-  <align>left</align>
+  <align>{"left" if icon else "center"}</align>
   <aligny>center</aligny>
-  <textoffsetx>84</textoffsetx>
+  <textoffsetx>{84 if icon else 0}</textoffsetx>
   <textcolor>{TEXT}</textcolor>
   <focusedcolor>{ON_FOCUS}</focusedcolor>
   <texturefocus border="16" colordiffuse="{FOCUS}">panel.png</texturefocus>
   <texturenofocus border="16" colordiffuse="33FFFFFF">panel.png</texturenofocus>
-  <label>$ADDON[{ADDON_ID} {string_id}]</label>
-</control>""", image(left + 28, 942, 40, 40, icon, ON_FOCUS, focus), image(left + 28, 942, 40, 40, icon, TEXT, "!" + focus), spaces=0)
+  <label>{text}</label>{skin.visible(condition)}
+</control>"""
+        if not icon:
+            return button
+        return join(button, image(left + 28, 942, 40, 40, icon, ON_FOCUS, skin.both(focus, condition)),
+                    image(left + 28, 942, 40, 40, icon, TEXT, skin.both("!" + focus, condition)), spaces=0)
 
     paused = "Player.Paused"
     bar = [
@@ -432,8 +439,11 @@ def player_screen():
         text_button(201, 120, 30320, "subtitles.png", "noop", 202),
         round_button(202, 744, 914, 96, [("back10.png", None)], 201, 203),
         round_button(203, 900, 902, 120, [("pause.png", "!" + paused), ("player_play.png", paused)], 202, 204),
-        round_button(204, 1080, 914, 96, [("forward10.png", None)], 203, 205),
-        text_button(205, 1460, 30321, "audio.png", 204, "noop")]
+        round_button(204, 1080, 914, 96, [("forward10.png", None)], 203, 208),
+        "<!-- The speed, as 1.5x, which OK changes. Hidden for a live stream, which has no duration. -->",
+        text_button(208, 1236, None, None, 204, 205, width=200, text="$INFO[Window.Property(speed)]",
+                    condition="!String.IsEmpty(Window.Property(speed))"),
+        text_button(205, 1460, 30321, "audio.png", 208, "noop")]
     width = 820
     left = 1920 - width
     focus = has(400)

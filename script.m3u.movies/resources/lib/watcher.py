@@ -1,7 +1,8 @@
 """Plays movies and episodes, reports the ones that fail to open, and keeps track of how far they were watched.
 
 They play from the video playlist of Kodi. When an episode starts, the next one is queued after it, so Kodi goes on to
-it at the end without leaving the video, as with any playlist.
+it at the end without leaving the video, as with any playlist. The direct links of the catalog play with the controls
+too, see play_link.
 """
 
 import os
@@ -66,6 +67,11 @@ class Watcher(xbmc.Player):
         self.closed = False
         self.controls = None
         self.online = None
+        # The direct link playing, with its title, which has the controls but no progress, see play_link.
+        self.link = None
+        # The speed chosen with the speed button. Each title starts at 1x, and the next episode that follows on its
+        # own, or with the Next episode button, keeps the speed of the one before.
+        self.speed = 1.0
         self.thread = threading.Thread(target=self.loop, daemon=True)
         self.thread.start()
 
@@ -90,8 +96,34 @@ class Watcher(xbmc.Player):
     def play_channel(self, entry, start=0, subtitles=None):
         """Play an entry, from start seconds when resuming. subtitles tells which movie or episode it is, to look up
         its subtitles online, see controls.OnlineSubtitles."""
+        self.stop_current()
+        with self.lock:
+            self.events = []
+            self.watched = self.watching(entry, start, subtitles)
+        url, item = self.list_item(entry)
+        # From the playlist, so the next episode can be queued after this one. See queue.
+        self.playlist.clear()
+        self.playlist.add(url, item)
+        self.play(self.playlist, startpos=0)
+
+    def play_link(self, url, item, title):
+        """Play a direct link of the sources of a catalog title, with the controls. How far it was watched is not
+        kept, and it is not checked nor offered for removal when it fails, as it is in no list."""
+        self.stop_current()
+        with self.lock:
+            self.events = []
+            # A new object each time, so the stop of a link is not taken for the stop of the next one.
+            self.link = {"title": title}
+        # Kodi plays the link alone, and goes on to no episode queued before.
+        self.playlist.clear()
+        self.play(url, item)
+
+    def stop_current(self):
+        """Stop what plays before another title, which starts at 1x."""
         with self.lock:
             previous, self.watched = self.watched, None
+            self.link = None
+        self.speed = 1.0
         self.close_controls()
         # Keep how far the movie being replaced was watched.
         if previous and previous["started"]:
@@ -105,14 +137,8 @@ class Watcher(xbmc.Player):
                 if self.stop_seen.is_set() or self.monitor.waitForAbort(0.1):
                     break
             self.monitor.waitForAbort(0.2)
-        with self.lock:
-            self.events = []
-            self.watched = self.watching(entry, start, subtitles)
-        url, item = self.list_item(entry)
-        # From the playlist, so the next episode can be queued after this one. See queue.
-        self.playlist.clear()
-        self.playlist.add(url, item)
-        self.play(self.playlist, startpos=0)
+        # Sync playback to display goes back off, when Easy Movie turned it on for the speed of what played.
+        controls.restore_sync()
 
     def watching(self, entry, start=0, subtitles=None):
         """The entry about to play, with what is followed of it while it plays."""
@@ -139,8 +165,10 @@ class Watcher(xbmc.Player):
         while not self.closed and not self.monitor.waitForAbort(0.5):
             with self.lock:
                 events, self.events = self.events, []
-                watched = self.watched
+                watched, link = self.watched, self.link
             if watched is None:
+                if link is not None:
+                    self.follow_link(link, events)
                 continue
             failed = finished = ended = cut = False
             remaining = []
@@ -192,6 +220,9 @@ class Watcher(xbmc.Player):
                         self.events = remaining + self.events
                 if stop_next:
                     self.stop()
+                if not following:
+                    # The playback is over, with no next episode going on with its speed.
+                    controls.restore_sync()
             if finished and not failed and watched["started"]:
                 if ended and not cut:
                     watched["position"] = watched["total"]
@@ -286,7 +317,28 @@ class Watcher(xbmc.Player):
             entry = watched["next"][0]
             next_episode = (entry["episode"]["season"], entry["episode"]["number"])
             on_next = lambda: self.skip_to_next(watched)
-        self.controls = controls.open_controls(self, title, detail, self.online, next_episode, on_next)
+        self.controls = controls.open_controls(self, title, detail, self.online, next_episode, on_next, self.speed, self.set_speed)
+
+    def set_speed(self, speed):
+        """Keep the speed chosen with the speed button, for the next episode."""
+        self.speed = speed
+
+    def follow_link(self, link, events):
+        """Show the controls when a direct link starts, and close them when it stops."""
+        for event in events:
+            if event == "started":
+                if controls.enabled() and self.controls is None and self.isPlayingVideo():
+                    self.controls = controls.open_controls(self, link["title"], speed=self.speed, on_speed=self.set_speed)
+                continue
+            with self.lock:
+                # Not when another title took its place meanwhile, which stopped it.
+                ended = self.link is link
+                if ended:
+                    self.link = None
+            self.close_controls()
+            if ended:
+                controls.restore_sync()
+            return
 
     def close_controls(self):
         window, self.controls = self.controls, None
@@ -297,6 +349,10 @@ class Watcher(xbmc.Player):
             online.closed = True
 
     def shutdown(self):
+        # A playback of this watcher still going on is no longer followed, so it ends here for the speed too.
+        active = self.watched is not None or self.link is not None
         self.close_controls()
         self.closed = True
         self.thread.join(2)
+        if active:
+            controls.restore_sync()

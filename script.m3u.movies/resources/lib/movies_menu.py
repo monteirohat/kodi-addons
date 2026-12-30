@@ -6,7 +6,8 @@ picked from torrents, as episodes of a season pack, downloading alone once their
 direct links of the catalog, so they go on after Easy Movie closes.
 
 While Easy Channel is open, the torrents pause, since their many connections can leave a live channel waiting for its
-video on a home router. They go on when it closes.
+video on a home router. They go on when it closes. And it turns off Sync playback to display when the speed button of
+Easy Movie left it on, see sync_display.
 """
 
 import os
@@ -39,6 +40,9 @@ CHECK_SECONDS = 5
 PICKS_EVERY = 3
 # Easy Channel sets this property of the home window to "open" while it is on screen. See its tv_menu.py.
 TV_PROPERTY = "script.m3u.channels.running"
+# Seconds between checks for Sync playback to display left on by the speed button, and the seconds without video after
+# which it is turned off. See sync_display.
+SYNC_CHECK_SECONDS, SYNC_IDLE_SECONDS = 10, 60
 
 
 class Monitor(xbmc.Monitor):
@@ -178,9 +182,24 @@ def direct_downloads():
             break
 
 
+def sync_display():
+    """Turn off Sync playback to display when the speed button of Easy Movie left it on, as when Kodi or Easy Movie
+    stopped before the end of the playback: when Kodi starts, and after a minute without video."""
+    # Not at the top, as the playback controls are not needed for the rest of the service.
+    from resources.lib import controls
+    monitor = xbmc.Monitor()
+    controls.restore_leftover()
+    idle = 0
+    while not monitor.waitForAbort(SYNC_CHECK_SECONDS):
+        idle = 0 if xbmc.getCondVisibility("Player.HasVideo") else idle + SYNC_CHECK_SECONDS
+        if idle >= SYNC_IDLE_SECONDS:
+            controls.restore_leftover()
+
+
 def run():
     threading.Thread(target=downloads, daemon=True).start()
     threading.Thread(target=direct_downloads, daemon=True).start()
+    threading.Thread(target=sync_display, daemon=True).start()
     try:
         watch_menu()
     finally:

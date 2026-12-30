@@ -211,7 +211,7 @@
         <onup>206</onup>
         <ondown>noop</ondown>
         <onleft>203</onleft>
-        <onright>205</onright>
+        <onright>208</onright>
         <texturefocus colordiffuse="FF4682B4">circle.png</texturefocus>
         <texturenofocus colordiffuse="33FFFFFF">circle.png</texturenofocus>
         <label></label>
@@ -232,6 +232,27 @@
         <texture colordiffuse="FFF4F4F5">forward10.png</texture>
         <visible>!Control.HasFocus(204)</visible>
       </control>
+      <!-- The speed, as 1.5x, which OK changes. Hidden for a live stream, which has no duration. -->
+      <control type="button" id="208">
+        <left>1236</left>
+        <top>920</top>
+        <width>200</width>
+        <height>84</height>
+        <onup>206</onup>
+        <ondown>noop</ondown>
+        <onleft>204</onleft>
+        <onright>205</onright>
+        <font>font13</font>
+        <align>center</align>
+        <aligny>center</aligny>
+        <textoffsetx>0</textoffsetx>
+        <textcolor>FFF4F4F5</textcolor>
+        <focusedcolor>FFFFFFFF</focusedcolor>
+        <texturefocus border="16" colordiffuse="FF4682B4">panel.png</texturefocus>
+        <texturenofocus border="16" colordiffuse="33FFFFFF">panel.png</texturenofocus>
+        <label>$INFO[Window.Property(speed)]</label>
+        <visible>!String.IsEmpty(Window.Property(speed))</visible>
+      </control>
       <control type="button" id="205">
         <left>1460</left>
         <top>920</top>
@@ -239,7 +260,7 @@
         <height>84</height>
         <onup>206</onup>
         <ondown>noop</ondown>
-        <onleft>204</onleft>
+        <onleft>208</onleft>
         <onright>noop</onright>
         <font>font13</font>
         <align>left</align>

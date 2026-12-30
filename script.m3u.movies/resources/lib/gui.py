@@ -13,7 +13,8 @@ import xbmc
 import xbmcgui
 import xbmcvfs
 
-from resources.lib import cinemeta, direct, downloads, drives, folders, github, m3u, movies_menu, probe, series, storage, stremio, torrents
+from resources.lib import (cinemeta, controls, direct, downloads, drives, folders, github, m3u, movies_menu, probe, series,
+                          storage, stremio, torrents)
 from resources.lib.downloads import (DIRECT_JOBS, LOW_SPACE, PICKS_FILE, adopted_pick, engine, engine_settings, free_space,
                                      picked_label, size_bytes)
 from resources.lib.watcher import Watcher
@@ -225,8 +226,8 @@ def next_episode(show, progress):
     return episodes[0], True
 
 
-def play_source(source):
-    """Play a direct link of the sources of a title, with its title and poster."""
+def play_source(source, watcher):
+    """Play a direct link of the sources of a title, with its title and poster, and the controls of the watcher."""
     url = source["url"]
     if source.get("headers"):
         # Kodi takes the request headers of a stream after a | in its address.
@@ -236,7 +237,7 @@ def play_source(source):
     if ".m3u8" in source["url"]:
         item.setMimeType("application/vnd.apple.mpegurl")
         item.setContentLookup(False)
-    xbmc.Player().play(url, item)
+    watcher.play_link(url, item, source["title"])
 
 
 CANCELLED = object()
@@ -1424,7 +1425,7 @@ class MainWindow(xbmcgui.WindowXML):
         return True
 
     def play(self, source):
-        play_source(source)
+        play_source(source, self.watcher)
 
 
 class MovieDetails(xbmcgui.WindowXMLDialog):
@@ -2751,6 +2752,8 @@ def run(arguments=()):
     # Tells the Movies menu service that Easy Movie is already on screen.
     home = xbmcgui.Window(10000)
     home.setProperty(movies_menu.RUNNING_PROPERTY, "open")
+    # Sync playback to display left on by the speed of a playback whose end was missed.
+    controls.restore_leftover()
     try:
         window = MainWindow("script-m3u-movies-main.xml", PATH, "default", "1080i")
         window.start_group = "series" if "series" in arguments else None

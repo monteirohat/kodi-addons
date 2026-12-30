@@ -182,7 +182,7 @@ Read the [Easy Channel guide](script.m3u.channels/README.md) for every feature a
 - Genres on the left and six posters per row, with title and running time.
 - Episodes grouped into series automatically, with seasons, episodes, watched marks and a **Continue** button.
 - A **Continue watching** group, and resume of movies and episodes where you stopped.
-- Playback controls in the style of streaming apps, with 10 second skips, subtitles and audio tracks, and subtitles from OpenSubtitles turned on automatically in your language.
+- Playback controls in the style of streaming apps, with 10 second skips, the speed, subtitles and audio tracks, and subtitles from OpenSubtitles turned on automatically in your language.
 - Lists from a web address, a file, or GitHub, with a suggested repository of public domain movies.
 - The same list manager, checks, favorites and failure detection as Easy Channel, in the same design.
 - Folders with your own videos, on the SD card, USB drives or network shares, with posters and details from Cinemeta.

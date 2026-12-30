@@ -182,7 +182,7 @@ Leia o [guia do Easy Channel](script.m3u.channels/README.md) para conhecer cada 
 - Gêneros à esquerda e seis pôsteres por linha, com título e duração.
 - Episódios agrupados em séries automaticamente, com temporadas, episódios, marca de assistido e um botão **Continuar**.
 - Um grupo **Continuar assistindo**, e filmes e episódios retomam de onde você parou.
-- Controles do player no estilo dos apps de streaming, com pulos de 10 segundos, legendas e faixas de áudio, e legendas do OpenSubtitles ligadas automaticamente no seu idioma.
+- Controles do player no estilo dos apps de streaming, com pulos de 10 segundos, velocidade, legendas e faixas de áudio, e legendas do OpenSubtitles ligadas automaticamente no seu idioma.
 - Listas por endereço web, por arquivo ou do GitHub, com um repositório sugerido de filmes em domínio público.
 - O mesmo gerenciador de listas, verificação, favoritos e detecção de falhas do Easy Channel, no mesmo visual.
 - Pastas com os seus próprios vídeos, no cartão SD, em pendrives ou em compartilhamentos de rede, com pôsteres e detalhes do Cinemeta.
