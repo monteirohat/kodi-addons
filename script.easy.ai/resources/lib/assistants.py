@@ -77,7 +77,8 @@ PHONE_PAGE = {"empty": 30451, "placeholder": 30452, "send": 30453, "speak": 3045
               "keyboard_mic": 30456, "aloud": 30457, "tv": 30458, "offline": 30459, "gone": 30460, "home": 30461,
               "private": 30462, "ok": 30463, "stop": 30611, "siri": 30613, "voice": 30478, "thinking": 30479,
               "answering": 30480, "tap_to_talk": 30481, "end": 30482, "voice_busy": 30483, "bye": 30484,
-              "interrupt": 30485, "voice_offline": 30486}
+              "interrupt": 30485, "voice_offline": 30486, "voice_ready": 30487, "voice_mic": 30488,
+              "voice_working": 30489, "voice_queued": 30490, "read_answers": 30491, "read_hint": 30492}
 TRUST_PAGE = {"title": 30464, "why": 30465, "ios_download": 30466, "ios_install": 30467, "ios_trust": 30468,
               "back": 30469, "android": 30470, "install": 30471, "download": 30472, "continue": 30473, "skip": 30474,
               "not_yet": 30475, "skip_detail": 30476, "checking": 30477}
@@ -106,8 +107,13 @@ BRIEF = ("You are the assistant of a TV that runs Kodi, a media center, inside E
          "- Before anything that cannot be undone or that stops what the person is watching (stopping or replacing what "
          "plays, removing a download, restarting Kodi or the device), ask them to confirm, unless they asked for "
          "exactly that.\n"
+         "- The person waits for each answer: call as few tools as the request needs, and list the sources of a "
+         "title only to play or download it from the catalog.\n"
          "- Answer in {language}, in plain text without Markdown, in one to three short sentences.")
-VOICE = "(Asked by voice: answer in one or two short sentences, without lists, symbols or web addresses.)"
+# Before a message said aloud, by Siri, whose answer is read aloud, or in the voice mode of the phone, which shows it
+# under the circle or reads it aloud.
+VOICE = ("(Asked by voice, and your answer may be read aloud: answer in one short sentence when you can, two at most. "
+         "Say the result, not the steps, without lists, symbols or web addresses.)")
 
 
 def brief(language):
@@ -161,6 +167,84 @@ def read_json(path, default):
     except (OSError, ValueError):
         return default
     return value if isinstance(value, type(default)) else default
+
+
+# The trace of talking by voice on a phone, /phone/<key>/trace: what its speech recognition and speech did, by name,
+# with times and counts, to see why a phone misses a voice. Never words: only these names, codes and numbers are kept,
+# in voice-trace.jsonl in the profile, the oldest lines dropped past TRACE_SIZE bytes.
+TRACE_FILE = "voice-trace.jsonl"
+TRACE_BODY = 16 * 1024
+TRACE_SIZE = 200 * 1024
+TRACE_EVENTS = 100
+TRACE_PER_MINUTE = 12
+TRACE_NAMES = frozenset((
+    "open", "prime", "primed", "close", "start", "throw", "audiostart", "soundstart", "speechstart", "speechend",
+    "soundend", "audioend", "result", "nomatch", "error", "end", "silence", "nothing", "ready-timeout", "tap", "tapeach",
+    "send", "speak", "spoken", "speak-error", "hidden", "shown", "cancel", "reprime", "settle", "suspect", "dead",
+    "retry", "mic-failed", "queue", "answer", "read", "idle", "bye"))
+TRACE_CODES = frozenset((
+    "no-speech", "aborted", "audio-capture", "network", "not-allowed", "service-not-allowed", "bad-grammar",
+    "language-not-supported", "failed", "canceled", "interrupted", "audio-busy", "audio-hardware",
+    "synthesis-unavailable", "synthesis-failed", "language-unavailable", "voice-unavailable", "text-too-long",
+    "invalid-argument"))
+TRACE_HOW = frozenset(("tap", "open", "auto", "retry"))
+# The kind of voice that reads aloud, never its name.
+TRACE_QUALITY = frozenset(("premium", "enhanced", "default", "compact", "novelty", "none"))
+
+
+def trace_number(value):
+    """A whole number of a trace, from 0 to a billion, or 0."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value != value:
+        return 0
+    return int(min(max(value, 0), 10 ** 9))
+
+
+def trace_events(value):
+    """The events of a trace of the phone, with only their known names, codes, numbers and flags, the last
+    TRACE_EVENTS of them, or None when value is not a trace."""
+    if not isinstance(value, dict) or not isinstance(value.get("events"), list):
+        return None
+    found = []
+    for event in value["events"][-TRACE_EVENTS:]:
+        if not isinstance(event, dict) or not isinstance(event.get("e"), str) or event["e"] not in TRACE_NAMES:
+            continue
+        clean = {"t": trace_number(event.get("t")), "e": event["e"]}
+        for name in ("words", "status", "parts", "ms", "cut", "since", "count"):
+            if name in event:
+                clean[name] = trace_number(event[name])
+        for name in ("final", "audio", "natural", "read"):
+            if isinstance(event.get(name), bool):
+                clean[name] = event[name]
+        if isinstance(event.get("how"), str) and event["how"] in TRACE_HOW:
+            clean["how"] = event["how"]
+        if isinstance(event.get("quality"), str) and event["quality"] in TRACE_QUALITY:
+            clean["quality"] = event["quality"]
+        if "code" in event:
+            clean["code"] = event["code"] if isinstance(event["code"], str) and event["code"] in TRACE_CODES else "other"
+        found.append(clean)
+    return found
+
+
+def append_trace(path, line, limit=TRACE_SIZE):
+    """Adds a line to the trace at path, dropping its oldest lines past limit bytes."""
+    try:
+        with open(path, encoding="utf-8") as source:
+            lines = source.read().splitlines()
+    except (OSError, ValueError):
+        lines = []
+    lines.append(line)
+    size = sum(len(item.encode("utf-8")) + 1 for item in lines)
+    while len(lines) > 1 and size > limit:
+        size -= len(lines.pop(0).encode("utf-8")) + 1
+    write_text(path, "\n".join(lines) + "\n")
+
+
+def write_text(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    temporary = "%s.%s.tmp" % (path, uuid.uuid4().hex[:8])
+    with open(temporary, "w", encoding="utf-8") as output:
+        output.write(text)
+    os.replace(temporary, path)
 
 
 def write_json(path, value):
@@ -336,6 +420,8 @@ class Manager:
         self.tool_titles = tool_titles or dict
         self.secure = secure or (lambda: None)
         self.lock = threading.RLock()
+        # When the phone sent its last traces of talking by voice, for at most TRACE_PER_MINUTE a minute.
+        self.traced = []
         # One message at a time goes to the conversation, from the window or by voice.
         self.turn_lock = threading.Lock()
         self.stopping = threading.Event()
@@ -512,6 +598,8 @@ class Manager:
             if present:
                 version = install.installed_version(key)
                 signed = self.signed_in(key)
+                if not agents.complete(key):
+                    self.log("%s has no %s: Update installs it" % (key, ", ".join(agents.HELPERS[key])))
         finally:
             with self.lock:
                 state.update(installed=present, version=version, busy="", checked=time.time(), signed_in=signed)
@@ -548,7 +636,9 @@ class Manager:
         try:
             release = install.latest(key)
             current = install.installed_version(key) if agents.installed(key) else ""
-            if update and current and not agents.newer(release.version, current):
+            # Up to date, but a helper of the same release missing, as Codex installed by Easy AI 1.2.0 and before: it
+            # is installed again, with it.
+            if update and current and not agents.newer(release.version, current) and agents.complete(key):
                 self.notify(self.text(TEXT["up_to_date"], name, current))
             else:
                 version = install.install(key, progress, cancel.is_set, self.log, release)
@@ -777,17 +867,18 @@ class Manager:
             self.chat["rows"].append(dict({"kind": kind, "text": text, "time": time.time()}, **more))
         self.save_chat()
 
-    def ask(self, text, via=""):
+    def ask(self, text, via="", aloud=False):
         """A message typed in the window, or on the phone (via phone), asked of the chosen assistant, unless one is
-        being answered. Whether it is asked."""
+        being answered; aloud when it was said in the voice mode of the phone, whose answer is read aloud. Whether it
+        is asked."""
         if text and self.turn_lock.acquire(blocking=False):
-            self.later(self.converse_then_free, text, via)
+            self.later(self.converse_then_free, text, via, aloud)
             return True
         return False
 
-    def converse_then_free(self, text, via=""):
+    def converse_then_free(self, text, via="", aloud=False):
         try:
-            self.converse(text, via=via)
+            self.converse(text, via=via, aloud=aloud)
         finally:
             self.turn_lock.release()
 
@@ -801,12 +892,13 @@ class Manager:
             time.sleep(0.5)
         return None
 
-    def converse(self, text, voice=False, via=None):
+    def converse(self, text, voice=False, via=None, aloud=False):
         """Ask the chosen assistant, in the conversation, whose steps and answers are shown as they come. Returns the
         answer and, when there is none or it went wrong, what is said of it. The turn lock is held. via is where it
-        was asked: empty on the TV, voice by Siri, phone on the page of a phone."""
+        was asked: empty on the TV, voice by Siri, phone on the page of a phone; aloud, said in the voice mode of the
+        phone. Both are asked as by voice, for a short answer."""
         via = ("voice" if voice else "") if via is None else via
-        voice = via == "voice"
+        voice = via == "voice" or aloud
         key = self.ready()
         self.row("user", text, via=via)
         if not key:
@@ -1102,19 +1194,21 @@ class Manager:
     def phone_route(self, method, rest, headers, body, client, failed):
         """/phone/<key>: the conversation on a phone, which the server opens only with the key, and only for the page
         itself: the page; /state, what it shows, which it asks for every second or two, /state/<revision> only when it
-        changed since; /send, a message, and /stop, as JSON; and the manifest and icon of the page on the Home
-        Screen."""
+        changed since; /send, a message, and /stop, as JSON; /trace, the trace of talking by voice; and the manifest
+        and icon of the page on the Home Screen."""
         endpoint = self.endpoint()
         if not endpoint:
             return response(503, "text/plain; charset=utf-8", self.text(TEXT["server_off"]))
         base = "/phone/" + quote(endpoint[1], safe="")
         part = rest.strip("/")
         reading = method in ("GET", "HEAD")
-        if part in ("send", "stop"):
+        if part in ("send", "stop", "trace"):
             if method != "POST":
                 return response(405, "text/plain; charset=utf-8", "use POST", {"Allow": "POST"})
             if "application/json" not in headers.get("content-type", "").lower():
                 return response(415, "text/plain; charset=utf-8", "use JSON")
+            if part == "trace":
+                return self.trace(body)
             if part == "stop":
                 turn = self.turn
                 if turn:
@@ -1123,7 +1217,11 @@ class Manager:
             text = question_of({key.lower(): value for key, value in headers.items()}, body)
             if not text:
                 return response(400, "application/json", json.dumps({"error": self.text(TEXT["empty"])}))
-            if not self.ask(text, "phone"):
+            try:
+                aloud = json.loads(body.decode("utf-8")).get("voice") is True
+            except (ValueError, AttributeError, RecursionError):
+                aloud = False
+            if not self.ask(text, "phone", aloud):
                 return response(409, "application/json", json.dumps({"error": self.text(TEXT["busy"])}))
             return response(202, "application/json", json.dumps({"ok": True}))
         if not reading:
@@ -1144,6 +1242,31 @@ class Manager:
             except OSError:
                 pass
         return response(404, "text/plain; charset=utf-8", "not found")
+
+    def trace(self, body):
+        """/phone/<key>/trace: the trace of talking by voice on the phone, as JSON of at most TRACE_BODY bytes, at most
+        TRACE_PER_MINUTE a minute, kept as one line of voice-trace.jsonl, with only names, codes and numbers."""
+        if len(body) > TRACE_BODY:
+            return response(413, "text/plain; charset=utf-8", "too large")
+        now = time.time()
+        with self.lock:
+            self.traced = [moment for moment in self.traced if now - moment < 60]
+            if len(self.traced) >= TRACE_PER_MINUTE:
+                return response(429, "text/plain; charset=utf-8", "too many")
+            self.traced.append(now)
+        try:
+            value = json.loads(body.decode("utf-8"))
+        except (ValueError, RecursionError):
+            value = None
+        events = trace_events(value)
+        if events is None:
+            return response(400, "text/plain; charset=utf-8", "not a trace")
+        if events:
+            line = json.dumps({"time": int(now), "page": trace_number(value.get("page")), "events": events},
+                              separators=(",", ":"))
+            with self.lock:
+                append_trace(self.path(TRACE_FILE), line)
+        return response(200, "application/json", json.dumps({"ok": True}))
 
     def phone_state(self, since=""):
         """What the page of the phone shows: whether the assistant is answering, what is said of it, and the

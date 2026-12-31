@@ -57,6 +57,16 @@ def installed(key):
     return os.path.isfile(path) and os.access(path, os.X_OK)
 
 
+# Programs an assistant starts beside its own, from the same release, in ~/.local/bin: Codex calls its tools, the MCP
+# server of Easy AI too, through its code mode host, and fails to call them without it.
+HELPERS = {"codex": ("codex-code-mode-host",)}
+
+
+def complete(key):
+    """Whether the helpers of an installed program are there too."""
+    return all(os.access(os.path.join(bin_folder(), name), os.X_OK) for name in HELPERS.get(key, ()))
+
+
 def environment(key, base=None):
     """What a program is started with: the variables of Kodi, with ~/.local/bin in the PATH. Claude Code and
     Antigravity do not update themselves, so a download of hundreds of MB never starts while the TV is in use: Update
@@ -145,8 +155,9 @@ def run(key, prompt, address, session=None, brief="", tools=(), home_folder=None
     its own tools that run commands, write files or read the web. session goes on with a conversation."""
     if key == "claude":
         servers = json.dumps({"mcpServers": {NAME: {"type": "http", "url": address}}})
-        args = ["-p", "--output-format", "stream-json", "--verbose", "--mcp-config", servers, "--strict-mcp-config",
-                "--tools", "", "--allowedTools", "mcp__" + NAME, "--append-system-prompt", brief]
+        # Low effort: what is asked of a TV takes a tool or two, and a person waits for each answer.
+        args = ["-p", "--output-format", "stream-json", "--verbose", "--effort", "low", "--mcp-config", servers,
+                "--strict-mcp-config", "--tools", "", "--allowedTools", "mcp__" + NAME, "--append-system-prompt", brief]
         if session:
             args += ["--resume", session]
         return Run(args, prompt)

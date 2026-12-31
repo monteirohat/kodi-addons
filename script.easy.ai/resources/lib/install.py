@@ -6,7 +6,8 @@ checksum its maker publishes, and put where its maker's installer puts it, under
   version, run once with install from ~/.claude/downloads, which puts it in ~/.local/share/claude/versions and links
   ~/.local/bin/claude to it;
 - Codex: the latest release of github.com/openai/codex, the archive of the program for this machine, with the sha256
-  GitHub gives of it, as ~/.local/bin/codex;
+  GitHub gives of it, as ~/.local/bin/codex, and its code mode host from the same release, through which it calls
+  tools, as ~/.local/bin/codex-code-mode-host;
 - Antigravity: the manifest of its updater for this machine, with the sha512 of the archive, as ~/.local/bin/agy, run
   once with install. It needs glibc, as LibreELEC has.
 
@@ -61,6 +62,8 @@ class Release:
     def __init__(self, key, version, url, algorithm, digest, size=0, member=None):
         self.key, self.version, self.url, self.algorithm = key, version, url, algorithm
         self.digest, self.size, self.member = (digest or "").lower(), size or 0, member
+        # Helpers from the same release, as (Release, name in ~/.local/bin).
+        self.helpers = []
 
 
 def machine():
@@ -130,8 +133,17 @@ def latest(key):
         digest = str((asset or {}).get("digest") or "")
         if not version or not asset or not digest.startswith("sha256:"):
             raise InstallError("network", "no codex-%s.tar.gz with a digest in the latest release" % triple)
-        return Release(key, version, asset["browser_download_url"], "sha256", digest[len("sha256:"):],
-                       asset.get("size") or 0, "codex-" + triple)
+        found = Release(key, version, asset["browser_download_url"], "sha256", digest[len("sha256:"):],
+                        asset.get("size") or 0, "codex-" + triple)
+        for helper in agents.HELPERS.get(key, ()):
+            name = "%s-%s" % (helper, triple)
+            extra = next((asset for asset in release.get("assets") or [] if asset.get("name") == name + ".tar.gz"), None)
+            digest = str((extra or {}).get("digest") or "")
+            # A release without it has no code mode, as those before it.
+            if extra and digest.startswith("sha256:"):
+                found.helpers.append((Release(key, version, extra["browser_download_url"], "sha256",
+                                              digest[len("sha256:"):], extra.get("size") or 0, name), helper))
+        return found
     manifest = fetch_json("%s/manifests/linux_%s.json" % (ANTIGRAVITY_BASE, arch))
     url, digest = str(manifest.get("url", "")), str(manifest.get("sha512", "")).lower()
     if not url.startswith("https://") or not DIGEST.match(digest):
@@ -219,7 +231,7 @@ def install(key, progress=lambda phase, done, total: None, cancelled=lambda: Fal
     release = release or latest(key)
     home = agents.home()
     # Codex and Antigravity are about 300 MB out of archives of 120 MB.
-    needed = max(release.size * SPACE_FACTOR, MIN_SPACE)
+    needed = max((release.size + sum(helper.size for helper, _ in release.helpers)) * SPACE_FACTOR, MIN_SPACE)
     if shutil.disk_usage(home).free < needed:
         raise InstallError("space", "%d MB free" % (shutil.disk_usage(home).free >> 20))
     fetched = lambda done, total: progress("downloading", done, total)
@@ -246,6 +258,14 @@ def install(key, progress=lambda phase, done, total: None, cancelled=lambda: Fal
             take(archive, release.member, agents.program(key))
         finally:
             remove(archive)
+        for helper, name in release.helpers:
+            archive = os.path.join(home, ".cache", "easy-ai", name + ".tar.gz")
+            download(helper, archive, fetched, cancelled)
+            progress("installing", 0, 0)
+            try:
+                take(archive, helper.member, os.path.join(agents.bin_folder(), name))
+            finally:
+                remove(archive)
     else:
         staging = os.path.join(home, ".cache", "antigravity", "staging")
         archive = os.path.join(staging, "agy.tar.gz" if release.member else "agy")

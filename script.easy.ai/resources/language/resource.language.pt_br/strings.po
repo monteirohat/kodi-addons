@@ -552,6 +552,30 @@ msgctxt "#30486"
 msgid "No connection with the TV. Tap to try again."
 msgstr "Sem conexão com a TV. Toque para tentar de novo."
 
+msgctxt "#30487"
+msgid "One moment…"
+msgstr "Um instante…"
+
+msgctxt "#30488"
+msgid "The microphone did not start. Tap to talk."
+msgstr "O microfone não ligou. Toque para falar."
+
+msgctxt "#30489"
+msgid "The TV is working on your last command…"
+msgstr "A TV está trabalhando no seu último comando…"
+
+msgctxt "#30490"
+msgid "Waiting to send:"
+msgstr "Esperando para enviar:"
+
+msgctxt "#30491"
+msgid "Read answers"
+msgstr "Ler respostas"
+
+msgctxt "#30492"
+msgid "With answers read aloud, the iPhone may need a moment or a tap before it listens again."
+msgstr "Com as respostas lidas, o iPhone pode precisar de um momento ou de um toque para ouvir de novo."
+
 msgctxt "#30500"
 msgid "Looks at the TV"
 msgstr "Olha a TV"
