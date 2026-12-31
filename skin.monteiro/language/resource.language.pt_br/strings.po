@@ -95,6 +95,14 @@ msgctxt "#31060"
 msgid "Weather"
 msgstr "Clima"
 
+msgctxt "#31061"
+msgid "Network"
+msgstr "Rede"
+
+msgctxt "#31062"
+msgid "online"
+msgstr "online"
+
 msgctxt "#31013"
 msgid "Monteiro"
 msgstr "Monteiro"

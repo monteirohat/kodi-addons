@@ -50,6 +50,8 @@ STRINGS = {
     31051: ("AI", "IA"),
     31052: ("Assistant", "Assistente"),
     31060: ("Weather", "Clima"),
+    31061: ("Network", "Rede"),
+    31062: ("online", "online"),
 }
 
 
@@ -343,11 +345,15 @@ HOME_ITEMS = [
     (31019, "audio.png", "RunAddon(script.easy.music)", "System.HasAddon(script.easy.music)"),
     (WEATHER_LABEL, WEATHER_ICON, "RunAddon(script.easy.weather)", "System.HasAddon(script.easy.weather)"),
 ]
-# The smaller row under the tiles.
+# Network shows under its name how many devices are online, which the service of Easy Network keeps in a property of the
+# home screen, as 12 online. Without it, as before Easy Network is installed or with its searches off, only the name.
+NETWORK_COUNT = "$INFO[Window(Home).Property(EasyNetwork.Online),, $LOCALIZE[31062]]"
+# The smaller row under the tiles. An item may have a second line, under its label.
 SHORTCUTS = [
     (31020, "picture.png", "RunAddon(script.easy.picture)", "System.HasAddon(script.easy.picture)"),
     (31031, "settings-files.png", "RunAddon(script.easy.files)", "System.HasAddon(script.easy.files)"),
     (31050, "speed.png", "RunAddon(script.easy.speed)", "System.HasAddon(script.easy.speed)"),
+    (31061, "network.png", "RunAddon(script.easy.network)", "System.HasAddon(script.easy.network)", NETWORK_COUNT),
     (31003, "puzzle.png", "ActivateWindow(addonbrowser,addons://user/all,return)", None),
 ]
 # Assistant, after Add-ons, opens the conversation with the assistant of Easy AI alone. It shows only with Easy AI, which
@@ -377,7 +383,7 @@ BLUETOOTH_ICON = "$INFO[Window(Home).Property(EasyBluetooth.Icon),special://skin
 
 def home_items(entries):
     items = []
-    for label_id, icon, action, condition in entries:
+    for label_id, icon, action, condition, *second in entries:
         if condition:
             # Without the add-on, the item offers to install it from the Monteiro repository.
             addon_id = action[action.index("(") + 1:].split(",")[0].rstrip(")")
@@ -386,7 +392,8 @@ def home_items(entries):
         else:
             onclick = "<onclick>%s</onclick>" % action
         label_text = label_id if isinstance(label_id, str) else "$LOCALIZE[%d]" % label_id
-        items.append("<item>\n  <label>%s</label>\n  <icon>%s</icon>\n%s\n</item>" % (label_text, icon, indent(onclick, 2)))
+        label2 = "\n  <label2>%s</label2>" % second[0] if second else ""
+        items.append("<item>\n  <label>%s</label>%s\n  <icon>%s</icon>\n%s\n</item>" % (label_text, label2, icon, indent(onclick, 2)))
     return "\n".join(items)
 
 
@@ -433,13 +440,23 @@ def home():
                 image(90, 64, 120, 120, "$INFO[ListItem.Icon]", ON_FOCUS if focused else TEXT2, condition),
                 label(0, 200, tile, 60, "$INFO[ListItem.Label]", "font_menu", ON_FOCUS if focused else TEXT, align="center", visible=condition)]
     def pills(control_id, items, visible, down):
-        # The rectangles share the width of the tiles, so both rows line up at the edges. With Easy AI, five of them are
-        # as wide as the tiles above.
+        # The rectangles share the width of the tiles, so both rows line up at the edges. Five of them are as wide as the
+        # tiles above; six, with Easy AI, have a smaller icon and text.
         pill = (width - (len(items) - 1) * gap) // len(items)
+        icon_left, icon_size, text_left, right, font = (36, 44, 104, 16, "font14") if pill >= 280 else (20, 36, 70, 14, "font13")
         def pill_parts(focused, condition=None):
+            # An item with a second line, as the devices online under Network, has its label a little higher.
+            one = " + ".join(part for part in (condition, "String.IsEmpty(ListItem.Label2)") if part)
+            two = " + ".join(part for part in (condition, "!String.IsEmpty(ListItem.Label2)") if part)
             return [panel(0, 0, pill, pill_height, FOCUS if focused else SURFACE, condition),
-                    image(36, 28, 44, 44, "$INFO[ListItem.Icon]", ON_FOCUS if focused else TEXT2, condition),
-                    label(104, 0, pill - 120, pill_height, "$INFO[ListItem.Label]", "font14", ON_FOCUS if focused else TEXT, visible=condition)]
+                    image(icon_left, (pill_height - icon_size) // 2, icon_size, icon_size, "$INFO[ListItem.Icon]",
+                          ON_FOCUS if focused else TEXT2, condition),
+                    label(text_left, 0, pill - text_left - right, pill_height, "$INFO[ListItem.Label]", font,
+                          ON_FOCUS if focused else TEXT, visible=one),
+                    label(text_left, 12, pill - text_left - right, 46, "$INFO[ListItem.Label]", font,
+                          ON_FOCUS if focused else TEXT, visible=two),
+                    label(text_left, 54, pill - text_left - right, 34, "$INFO[ListItem.Label2]", "font10",
+                          ON_FOCUS2 if focused else TEXT2, visible=two)]
         return home_row(control_id, left, top + tile + row_gap, pill, pill_height, gap, len(items), pill_parts, (9000, down, items), visible)
     tiles = home_row(9000, left, top, tile, tile, gap, count, tile_parts, (9100, 9200, HOME_ITEMS))
     # Down from the tiles goes to 9200, or, while it is hidden, on to 9201, as Kodi passes over hidden controls.
@@ -1591,6 +1608,7 @@ def media():
                           (movies, ["circle.png", "film.png", "puzzle.png", "audio.png", "shade.png", "back10.png", "forward10.png",
                                     "pause.png", "player_play.png"]),
                           (speed, ["speed.png"]),
+                          (os.path.join(ROOT, "script.easy.network", "resources", "skins", "default", "media"), ["network.png"]),
                           (connect, ["wifi-0.png", "wifi-1.png", "wifi-2.png", "wifi-3.png", "wifi-off.png", "cable.png"]),
                           (os.path.join(ROOT, "script.easy.bluetooth", "resources", "skins", "default", "media"), ["bluetooth.png", "bluetooth-off.png", "bluetooth-connected.png"]),
                           (weather, ["weather.png"] + ["weather-%s.png" % name for name in WEATHER_ICONS])):

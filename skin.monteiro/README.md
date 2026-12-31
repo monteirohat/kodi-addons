@@ -32,10 +32,11 @@ The smaller row under the tiles:
 | **Pictures** | Easy Picture. Without it, Kodi offers to install it. |
 | **Files** | Easy Files. Without it, Kodi offers to install it. |
 | **Speed** | Easy Speed. Without it, Kodi offers to install it. |
+| **Network** | [Easy Network](../script.easy.network/README.md), the devices on the home network. Without it, Kodi offers to install it. While Easy Network is installed, the number of devices online shows under its name, as **12 online**, which its service keeps up to date. |
 | **Add-ons** | The installed add-ons, with a toolbar for search, updates, recently updated add-ons, repositories, installing from a ZIP file, checking for updates and the add-on settings. **Repositories** opens [Monteiro Add-ons](../script.monteiro.addons/README.md), which lists the add-ons of each repository with their categories. The skin installs it with itself. |
-| **Assistant** | The conversation with the assistant of [Easy AI](../script.easy.ai/README.md#the-assistant-on-the-tv) alone, without the other sections of Easy AI. It shows only while Easy AI is installed: without it, the row has the four items above. |
+| **Assistant** | The conversation with the assistant of [Easy AI](../script.easy.ai/README.md#the-assistant-on-the-tv) alone, without the other sections of Easy AI. It shows only while Easy AI is installed: without it, the row has the five items above. |
 
-With Easy AI, the five items of the row are as wide as the tiles above them.
+Without Easy AI, the five items of the row are as wide as the tiles above them; with it, the six items have a smaller icon and text.
 
 The round buttons at the top right open:
 
