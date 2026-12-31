@@ -123,9 +123,13 @@ With [Easy AI](../script.easy.ai/README.md) turned on, an AI assistant such as C
 | Tool | What it does |
 | --- | --- |
 | `channels_list` | Lists the channels of your lists, with their groups and favorites, or the channels whose name holds a word. |
-| `channels_play` | Plays a channel by its name. When several channels match, the assistant asks which one. When Easy Channel is closed, it opens in the TV player on that channel, where Up and Down change channel; when it is open, Kodi plays the channel in its own full screen player. |
+| `channels_play` | Plays a channel by its name in the TV player, where Up and Down change channel. When several channels match, the assistant asks which one. When Easy Channel is closed, it opens on that channel, among all channels; when it is open, the channel opens among the channels of the group on screen, when it is one of them. |
+| `channels_open` | Shows a screen of Easy Channel on the TV, for you to use with the remote: a group, with a channel selected, as **Sports**, **Favorites**, **Recent**, **All channels** or **Other**; a search; the list manager; the GitHub repositories; the removed channels; the settings; or the TV player on the channel that plays. |
+| `channels_player` | In the TV player, changes to the next or the previous channel, or shows the channel bar. **list** returns to the channels, with the one playing selected, while it goes on playing in the preview. |
 
-The assistant gets the names of the channels, groups and lists, never their addresses, which may hold passwords. The tools are declared in `resources/mcp.json`, and answered by `resources/lib/assistant.py`.
+`channels_open` and `channels_player` answer at once, before the screen shows. When Easy Channel is closed, it opens on that screen, and **Back** works as usual: from the list manager it returns to the channels, and from the channels to the groups. When Easy Channel is already open, the screen shows in it, and no second Easy Channel opens. What is over the channels closes first, as the list manager, the TV player or Kodi's keyboard of the search, and a check of a group stops. A request for the TV player, as the next channel, shows in the TV player on screen. The assistant never stops what plays: the channel goes on in the preview, and only changing channel stops it.
+
+The assistant gets the names of the channels, groups and lists, never their addresses, which may hold passwords. The screens it asks for name a channel by a code made from its address, never the address itself. The tools are declared in `resources/mcp.json`, and answered by `resources/lib/assistant.py`.
 
 ## Managing lists
 
@@ -212,7 +216,8 @@ Easy Channel does not provide any content. It plays the lists you add, and you a
 | `default.py` | Opens the main window, or answers the AI assistant of Easy AI when called with `mcp`. |
 | `service.py` | Background service for the TV menu. |
 | `resources/lib/assistant.py` | The tools of the AI assistant of Easy AI, declared in `resources/mcp.json`. |
-| `resources/lib/gui.py` | Main window, list manager and repository manager. |
+| `resources/lib/navigation.py` | Requests to show a screen, passed to the Easy Channel on screen, so it runs once. |
+| `resources/lib/gui.py` | Main window, TV player, list manager and repository manager. |
 | `resources/lib/renderer.py` | Video setting that makes the preview show the whole channel. |
 | `resources/lib/watcher.py` | Playback, failure detection, and opening again a channel that stands still. |
 | `resources/lib/m3u.py` | M3U parsing and writing. |
@@ -223,6 +228,8 @@ Easy Channel does not provide any content. It plays the lists you add, and you a
 | `resources/skins/default/` | Window layouts and textures. |
 
 `m3u.py`, `probe.py` and `github.py` do not import Kodi modules and can be tested with a regular Python 3 interpreter.
+
+The arguments of `RunScript` open Easy Channel on a screen, or show it in the Easy Channel already open: `RunScript(script.m3u.channels,group=Sports)`, `special=favorites` (or `recent`, `all`, `other`), `query=Globo`, or `screen=lists` (or `repositories`, `removed`, `settings`).
 
 Toolbar tools are declared in `TOOLS` in `resources/lib/gui.py`. Each entry has an icon from `resources/skins/default/media`, a label string, and the `MainWindow` method it runs.
 

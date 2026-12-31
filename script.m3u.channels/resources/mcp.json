@@ -21,7 +21,7 @@
   {
    "name": "channels_play",
    "title": "Play a channel",
-   "description": "Play a TV channel of Easy Channel on the TV, by its name: the channel named so, or the only one whose name starts with or holds it. When several match, the answer names them, to ask the user. When Easy Channel is closed it opens in its TV player on the channel, where Up and Down change channel. It replaces what is playing.",
+   "description": "Play a TV channel of Easy Channel on the TV, by its name: the channel named so, or the only one whose name starts with or holds it. When several match, the answer names them, to ask the user. It plays in the TV player of Easy Channel, opening Easy Channel when it is closed, where Up and Down, or channels_player, change channel. It replaces what is playing.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -29,6 +29,37 @@
      "group": {"type": "string", "maxLength": 100, "description": "Look only in this group."}
     },
     "required": ["name"],
+    "additionalProperties": false
+   },
+   "timeout": 30
+  },
+  {
+   "name": "channels_open",
+   "title": "Show a screen",
+   "description": "Show a screen of Easy Channel on the TV, opening Easy Channel when it is closed, without changing what plays. Use it to open Easy Channel, to move around in it, and to show a group or a channel without playing it. Screens: channels, the channel guide, with the groups on the left and their channels in the middle, on a group and with a channel selected; search, the channels whose name holds query; lists, the list manager; repositories, the GitHub repositories, over the list manager; removed, the removed channels, to restore them; settings; player, the channel that plays, in full screen in the TV player. Easy Channel has no program guide (EPG): when the user asks for the guide, show channels. A channel playing in the TV player goes on in the preview of the guide. It returns at once, and the TV shows the screen a moment later; Back on the remote leaves it as usual. To go back by voice, call it again with the screen to show.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "screen": {"type": "string", "enum": ["channels", "search", "lists", "repositories", "removed", "settings", "player"], "default": "channels"},
+     "group": {"type": "string", "maxLength": 100, "description": "With channels: the group to show, as channels_list names it, or recent, favorites, all or other, the groups Easy Channel makes. Part of a name is enough when only one group has it."},
+     "channel": {"type": "string", "maxLength": 100, "description": "With channels: the channel to select, by its name, without playing it. Without group, it shows in the group on screen when it is there, else in its own group."},
+     "query": {"type": "string", "maxLength": 100, "description": "With search: part of the names of the channels to show, accents and case ignored."}
+    },
+    "additionalProperties": false
+   },
+   "annotations": {"idempotentHint": true},
+   "timeout": 30
+  },
+  {
+   "name": "channels_player",
+   "title": "TV player",
+   "description": "While a channel of Easy Channel plays: next and previous change to the next or the previous channel of its group, as Down and Up in the TV player of Easy Channel; info shows the channel bar, with the name, number, group and connection of the channel and the channels around it; list returns to the channel guide, where the channel goes on in the preview. It opens the TV player, or Easy Channel, when needed. It returns at once, and the TV changes a moment later. It fails when no channel of Easy Channel plays.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "action": {"type": "string", "enum": ["next", "previous", "info", "list"]}
+    },
+    "required": ["action"],
     "additionalProperties": false
    },
    "timeout": 30

@@ -1,4 +1,5 @@
-"""TV guide style screen and the modal list manager."""
+"""TV guide style screen and the modal list manager. The screen also shows what the AI assistant asks for, see
+navigation.py."""
 
 import itertools
 import os
@@ -10,7 +11,7 @@ import xbmc
 import xbmcgui
 import xbmcvfs
 
-from resources.lib import github, m3u, probe, renderer, storage, tv_menu
+from resources.lib import github, m3u, navigation, probe, renderer, storage, tv_menu
 from resources.lib.watcher import Watcher
 
 
@@ -44,6 +45,10 @@ FOLLOW_DELAY = 0.3
 # so holding the key skims through channels without opening each one.
 BAR_SECONDS = 5
 ZAP_DELAY = 0.8
+# Requests the TV player shows itself, rather than the list, and the channel each of them moves to.
+PLAYER_STEPS = {"next": 1, "previous": -1, "info": 0, "player": 0}
+# Groups made by Easy Channel, as a request names them.
+SPECIAL_GROUPS = {"recent": RECENT, "favorites": FAVORITES, "all": ALL_CHANNELS}
 
 # Toolbar above the groups: icon, label and the MainWindow method it runs. Add new tools here.
 TOOLS = [
@@ -153,10 +158,17 @@ class MainWindow(xbmcgui.WindowXML):
         self.watcher = Watcher(self.on_failure, self.on_started)
         # TV player window while it is open.
         self.player = None
-        # A channel to play once the lists are loaded, by its id, as the AI assistant asks. See run.
-        self.start_channel = None
+        # What to show once the lists are loaded, as the AI assistant asks. See run and handle.
+        self.start_request = None
+        # The windows of Easy Channel open over this one, the last on top, and a request to show once they closed.
+        self.stack = []
+        self.pending = None
+        self.window_id = None
 
     def onInit(self):
+        if self.window_id is None:
+            self.window_id = xbmcgui.getCurrentWindowId()
+        navigation.on_top(self.window_id)
         # Also called when returning from full screen video. Keep the current state then.
         if self.loaded:
             return
@@ -171,11 +183,14 @@ class MainWindow(xbmcgui.WindowXML):
             tools.append(item)
         self.toolbar.addItems(tools)
         self.reload()
-        if not storage.get_lists():
+        request, self.start_request = self.start_request, None
+        if not storage.get_lists() and (request or {}).get("action") not in ("lists", "repositories"):
             self.open_manager()
         self.setFocusId(GROUPS)
-        if self.start_channel:
-            self.play_start_channel()
+        if request:
+            self.handle(request, starting=True)
+        # A request sent while Easy Channel was opening.
+        self.take_request()
 
     # Data
 
@@ -223,18 +238,172 @@ class MainWindow(xbmcgui.WindowXML):
         with self.show_lock:
             self.show_group(index, max(position, 0))
 
-    def play_start_channel(self):
-        """Open the TV player on the channel asked for when Easy Channel opened, among all channels, so Up and Down go
-        through them."""
-        channel_id, self.start_channel = self.start_channel, None
+    # Requests of the AI assistant, and of a start while Easy Channel is open
+
+    def take_request(self):
+        """Show the request that waits. When another window of Easy Channel is over the list, the TV player shows the
+        requests of the player itself; for the others, the windows over the list close, and the request shows once the
+        list is back on top, see modal. Called by the Listener of navigation.py."""
+        if not self.loaded:
+            # onInit takes it once the lists are loaded.
+            return
+        request = navigation.take() or self.pending
+        self.pending = None
+        if not request:
+            return
+        if not self.stack:
+            self.handle(request)
+            return
+        if self.stack[-1] is self.player and self.player.takes(request):
+            self.player.handle(request)
+            return
+        # Kodi closes a full window by going back from the window on top, so the TV player has to be on top, and not
+        # Kodi's own full screen player opened from it.
+        if self.player and not navigation.to_front():
+            xbmc.log("Easy Channel: a request was dropped, as the TV player cannot be shown", xbmc.LOGWARNING)
+            return
+        self.pending = request
+        for window in reversed(self.stack):
+            if window is self.player:
+                window.leave(False)
+            else:
+                window.close()
+
+    def modal(self, window):
+        """Show a window of Easy Channel over the list until it closes. A request that comes meanwhile closes it, and
+        shows once the list is on top again."""
+        self.stack.append(window)
+        try:
+            window.doModal()
+        finally:
+            self.stack.remove(window)
+        if self.pending and not self.stack:
+            # Taken once what opened the window ends, as selecting the channel watched last.
+            navigation.ring()
+
+    def handle(self, request, starting=False):
+        """Show what a request asks for, with no other window of Easy Channel open over the list. Its action is one of:
+        show, to bring Easy Channel to the front; channels, with a group (its name), or special (recent, favorites,
+        all or other), and a channel (its key in navigation.py) to select; search, with a query; lists; repositories;
+        removed; settings; play, with a channel; and player, info, next or previous, for the channel that plays, in the
+        TV player."""
+        if not starting:
+            navigation.to_front()
+        action = request.get("action")
+        if action == "channels":
+            self.show_request(request.get("group"), request.get("special"), request.get("channel"))
+        elif action == "search":
+            self.show_search(request.get("query") or "")
+        elif action == "lists":
+            self.open_manager()
+        elif action == "repositories":
+            self.open_manager(repositories=True)
+        elif action == "removed":
+            self.show_removed()
+        elif action == "settings":
+            ADDON.openSettings()
+        elif action == "play":
+            self.play_request(request.get("channel"), starting)
+        elif action in PLAYER_STEPS:
+            entry = self.playing_entry()
+            if entry is not None:
+                self.open_player(entry, PLAYER_STEPS[action])
+
+    def entry_of(self, key):
+        """The channel with a key of navigation.py, or None."""
+        return next((entry for entry in self.all_entries if navigation.channel_key(entry["channel"]["id"]) == key), None)
+
+    @staticmethod
+    def row_of(entries, entry):
+        """The position of a channel among entries: the same entry, or else the same channel. None when absent."""
+        found = next((number for number, shown in enumerate(entries) if shown is entry), None)
+        if found is None:
+            found = next((number for number, shown in enumerate(entries)
+                          if shown["channel"]["id"] == entry["channel"]["id"]), None)
+        return found
+
+    def group_index(self, group=None, special=None):
+        """The position of a group in the groups: one of SPECIAL_GROUPS, or other, or a group of the lists by its name,
+        accents and case ignored. None when there is no such group."""
+        if special in SPECIAL_GROUPS:
+            return SPECIAL_GROUPS[special]
+        names = [name for name, _ in self.groups]
+        if special == "other":
+            other = text(30043)
+            return next((index for index in range(len(names) - 1, LIST_GROUPS - 1, -1) if names[index] == other), None)
+        if not group:
+            return None
+        for same in (lambda name: name == group, lambda name: navigation.normalized(name) == navigation.normalized(group)):
+            found = next((index for index in range(LIST_GROUPS, len(names)) if same(names[index])), None)
+            if found is not None:
+                return found
+        return None
+
+    def home_group(self, entry):
+        """Where a channel shows when no group is asked for: the group on screen when it has it, else its first group,
+        else All channels."""
+        if 0 <= self.shown_index < len(self.groups) and self.row_of(self.groups[self.shown_index][1], entry) is not None:
+            return self.shown_index
+        for name in shown_groups(entry["channel"], self.group_names):
+            index = self.group_index(name) if name else self.group_index(special="other")
+            if index is not None:
+                return index
+        return ALL_CHANNELS
+
+    def show_group_now(self, index):
+        """Show a group at once, stopping a group the highlight is about to show."""
+        if self.follow_timer:
+            self.follow_timer.cancel()
+        self.follow_request = next(self.follow_requests)
         with self.show_lock:
-            self.group_list.selectItem(ALL_CHANNELS)
-            self.show_group(ALL_CHANNELS)
-        entry = next((entry for entry in self.entries if entry["channel"]["id"] == channel_id), None)
-        if entry is not None:
+            self.group_list.selectItem(index)
+            self.show_group(index)
+
+    def show_request(self, group=None, special=None, key=None):
+        """Show a group with the focus on its channels, and select a channel in it. Without a group, the channel shows
+        where home_group puts it; without either, the list stays as it is."""
+        index = self.group_index(group, special)
+        entry = self.entry_of(key) if key else None
+        if index is None and entry is not None:
+            index = self.home_group(entry)
+        if index is not None:
+            self.show_group_now(index)
+        row = self.row_of(self.entries, entry) if entry is not None else None
+        if row is not None:
+            self.channel_list.selectItem(row)
+        if index is not None or row is not None:
+            if self.entries:
+                self.focus_channels()
+            else:
+                self.setFocusId(GROUPS)
+
+    def play_request(self, key, starting=False):
+        """Open the TV player on a channel, in the group on screen when it has it, else among all channels, so Up and
+        Down go through them. When Easy Channel opens on it, among all channels."""
+        entry = self.entry_of(key)
+        if entry is None:
+            return
+        on_screen = 0 <= self.shown_index < len(self.groups) and self.row_of(self.groups[self.shown_index][1], entry) is not None
+        index = self.shown_index if on_screen and not starting else ALL_CHANNELS
+        self.show_group_now(index)
+        row = self.row_of(self.entries, entry)
+        if row is not None:
             self.focus_channels()
-            self.channel_list.selectItem(self.entries.index(entry))
-            self.play(entry)
+            self.channel_list.selectItem(row)
+            self.play(self.entries[row])
+
+    def playing_entry(self):
+        """The channel of Easy Channel that plays, also one opened by another Easy Channel, or None."""
+        current = self.watcher.current
+        if current is not None and self.watcher.is_playing(current):
+            return current
+        try:
+            playing = self.watcher.isPlaying() and m3u.base_url(self.watcher.getPlayingFile())
+        except RuntimeError:
+            return None
+        if not playing:
+            return None
+        return next((entry for entry in self.all_entries if m3u.base_url(entry["channel"]["url"]) == playing), None)
 
     def entries_of(self, channel_ids):
         """Channels with these identities, in their order. The ones in no list, or removed, are left out."""
@@ -409,17 +578,22 @@ class MainWindow(xbmcgui.WindowXML):
                     return
         self.open_player(entry)
 
-    def open_player(self, entry):
-        """Show a channel in the TV player. Up and Down there move through the shown group."""
+    def open_player(self, entry, step=0):
+        """Show a channel in the TV player. Up and Down there move through the shown group, or else All channels.
+        step, 1 or -1, moves to the next or the previous channel at once, as the AI assistant asks."""
         entries = self.entries
-        index = next((number for number, shown in enumerate(entries) if shown is entry), None)
+        index = self.row_of(entries, entry)
+        if index is None:
+            entries = self.groups[ALL_CHANNELS][1] if len(self.groups) > ALL_CHANNELS else []
+            index = self.row_of(entries, entry)
         if index is None:
             entries, index = [entry], 0
         player = TvPlayer("script-m3u-channels-player.xml", PATH, "default", "1080i")
-        player.setup(self, entries, index)
+        player.setup(self, entries, index, step)
         self.player = player
-        player.doModal()
+        self.modal(player)
         self.player = None
+        navigation.on_top(self.window_id)
         # Back on the list, the channel last watched is selected. It is looked for, as Recent changed its order
         # if it was the shown group.
         watched = entries[player.index]
@@ -537,18 +711,24 @@ class MainWindow(xbmcgui.WindowXML):
 
     # Tools
 
-    def open_manager(self):
+    def open_manager(self, repositories=False):
+        """Open the list manager, and the repository manager over it when repositories is True."""
         manager = ListManager("script-m3u-channels-manager.xml", PATH, "default", "1080i")
         manager.on_change = self.reload
-        manager.doModal()
+        manager.main = self
+        manager.start_repositories = repositories
+        self.modal(manager)
         del manager
 
     def search(self):
         query = xbmcgui.Dialog().input(text(30044)).strip()
-        if not query:
-            return
-        needle = query.casefold()
-        results = [entry for entry in self.all_entries if needle in entry["channel"]["name"].casefold()]
+        if query:
+            self.show_search(query)
+
+    def show_search(self, query):
+        """Show the channels whose name holds query, accents and case ignored."""
+        needle = navigation.normalized(query)
+        results = [entry for entry in self.all_entries if needle and needle in navigation.normalized(entry["channel"]["name"])]
         self.shown_index, self.shown_name = -1, None
         self.show_entries(text(30042, query), results)
         if results:
@@ -565,12 +745,15 @@ class MainWindow(xbmcgui.WindowXML):
 
         def report(done, failed):
             progress.update(done * 100 // len(entries), text(30026, done, len(entries), failed))
-            return not progress.iscanceled()
+            # A request of the AI assistant stops the check, as Cancel does.
+            return not progress.iscanceled() and not navigation.waiting()
 
         by_channel = {id(entry["channel"]): entry for entry in entries}
         failed = probe.check_many([entry["channel"] for entry in entries], ADDON.getSettingInt("check_timeout"),
                                   ADDON.getSettingInt("check_workers"), report)
         progress.close()
+        if navigation.waiting():
+            return
         if not failed:
             xbmcgui.Dialog().ok(TITLE, text(30027))
             return
@@ -609,19 +792,55 @@ class MainWindow(xbmcgui.WindowXML):
 class TvPlayer(xbmcgui.WindowXML):
     """Full screen video with a TV box style channel bar. Up and Down change channel, Back returns to the list."""
 
-    def setup(self, main, entries, index):
-        self.main, self.entries, self.index = main, entries, index
+    def setup(self, main, entries, index, step=0):
+        """step, 1 or -1, moves to the next or the previous channel as soon as the player shows."""
+        self.main, self.entries, self.index, self.step = main, entries, index, step
         self.ready = False
+        self.left = False
+        self.window_id = None
         self.tuned = None
         self.zap_timer = self.bar_timer = None
 
     def onInit(self):
+        # Kodi may still call it after a request closed the player.
+        if self.left:
+            return
+        if self.window_id is None:
+            self.window_id = xbmcgui.getCurrentWindowId()
+        navigation.on_top(self.window_id)
         # Also called when returning from Kodi's own full screen player, opened with Menu.
         if self.ready:
             self.show_bar()
             return
         self.ready = True
-        threading.Thread(target=self.tune, daemon=True).start()
+        if self.step:
+            self.zap(self.step)
+        else:
+            threading.Thread(target=self.tune, daemon=True).start()
+
+    # Requests of the AI assistant
+
+    def index_of(self, key):
+        """The position of a channel with a key of navigation.py among the channels of the player, or None."""
+        return next((number for number, entry in enumerate(self.entries)
+                     if navigation.channel_key(entry["channel"]["id"]) == key), None)
+
+    def takes(self, request):
+        """Whether the player shows a request itself: changing channel, among its channels, or showing the bar."""
+        action = request.get("action")
+        if action == "play":
+            return self.index_of(request.get("channel")) is not None
+        return action in PLAYER_STEPS
+
+    def handle(self, request):
+        navigation.to_front()
+        action = request.get("action")
+        if action == "play":
+            self.zap_to(self.index_of(request.get("channel")))
+        elif PLAYER_STEPS.get(action):
+            self.zap(PLAYER_STEPS[action])
+        else:
+            self.show_bar()
 
     def onAction(self, action):
         action_id = action.getId()
@@ -688,7 +907,11 @@ class TvPlayer(xbmcgui.WindowXML):
         if len(self.entries) < 2:
             self.show_bar()
             return
-        self.index = (self.index + step) % len(self.entries)
+        self.zap_to((self.index + step) % len(self.entries))
+
+    def zap_to(self, index):
+        """Show a channel on the bar at once, and open it after a pause."""
+        self.index = index
         self.show_channel("connecting")
         if self.zap_timer:
             self.zap_timer.cancel()
@@ -725,6 +948,7 @@ class TvPlayer(xbmcgui.WindowXML):
             self.set_status("failed")
 
     def leave(self, stop):
+        self.left = True
         for timer in (self.zap_timer, self.bar_timer):
             if timer:
                 timer.cancel()
@@ -734,11 +958,26 @@ class TvPlayer(xbmcgui.WindowXML):
 
 
 class ListManager(xbmcgui.WindowXMLDialog):
-    """Modal window for adding and managing M3U lists. Calls on_change after every change."""
+    """Modal window for adding and managing M3U lists. Calls on_change after every change. main is the list, and
+    start_repositories opens the repository manager over it at once, as the AI assistant asks."""
+    main = None
+    start_repositories = False
 
     def onInit(self):
         self.list_control = self.getControl(MANAGER_LISTS)
         self.populate()
+        if self.start_repositories:
+            self.start_repositories = False
+            self.open_repositories()
+
+    def open_repositories(self):
+        repos = RepoManager("script-m3u-channels-repos.xml", PATH, "default", "1080i")
+        repos.on_change = self.changed
+        if self.main:
+            self.main.modal(repos)
+        else:
+            repos.doModal()
+        del repos
 
     def populate(self):
         self.lists = storage.get_lists()
@@ -769,10 +1008,7 @@ class ListManager(xbmcgui.WindowXMLDialog):
         elif control_id == MANAGER_SETTINGS:
             ADDON.openSettings()
         elif control_id == MANAGER_GITHUB:
-            repos = RepoManager("script-m3u-channels-repos.xml", PATH, "default", "1080i")
-            repos.on_change = self.changed
-            repos.doModal()
-            del repos
+            self.open_repositories()
         elif control_id == MANAGER_CLOSE:
             self.close()
         elif control_id == MANAGER_LISTS:
@@ -901,7 +1137,8 @@ class RepoManager(xbmcgui.WindowXMLDialog):
         progress.create(text(30085), "")
         added = ignored = 0
         for done, index in enumerate(selected):
-            if progress.iscanceled():
+            # A request of the AI assistant stops adding lists, as Cancel does.
+            if progress.iscanceled() or navigation.waiting():
                 break
             item = candidates[index]
             progress.update(done * 100 // len(selected), item["path"])
@@ -915,25 +1152,42 @@ class RepoManager(xbmcgui.WindowXMLDialog):
             storage.update_list(added_list["id"], count=len(channels))
             added += 1
         progress.close()
-        xbmcgui.Dialog().ok(TITLE, text(30086, added, ignored))
+        if not navigation.waiting():
+            xbmcgui.Dialog().ok(TITLE, text(30086, added, ignored))
         if added:
             self.on_change()
 
 
 def run(arguments=()):
-    """Open Easy Channel. The arguments "play" and the id of a channel open it playing that channel."""
-    # Tells the TV menu service that Easy Channel is already on screen.
+    """Open Easy Channel. arguments are the ones of RunScript, as "play" and the id of a channel, which open it playing
+    that channel, or screen=lists, see navigation.from_arguments; or a request of the AI assistant, see
+    MainWindow.handle. When Easy Channel is already open, the one on screen shows the request instead, and no other
+    opens over it."""
+    request = arguments if isinstance(arguments, dict) else navigation.from_arguments(arguments)
     home = xbmcgui.Window(10000)
+    state = navigation.state()
+    if state == "open":
+        navigation.send(request or {"action": "show"})
+        return
+    if state == "starting" and home.getProperty(tv_menu.RUNNING_PROPERTY) == "open":
+        # Another start is opening it, as when OK was pressed twice. It takes the request once its window shows.
+        if request:
+            navigation.send(request)
+        return
+    # Tells the TV menu service that Easy Channel is already on screen.
     home.setProperty(tv_menu.RUNNING_PROPERTY, "open")
+    home.clearProperty(navigation.WINDOW_PROPERTY)
     try:
         try:
             renderer.prepare()
         except OSError as error:
             xbmc.log("Easy Channel: the preview was not prepared: %s" % error, xbmc.LOGWARNING)
         window = MainWindow("script-m3u-channels-main.xml", PATH, "default", "1080i")
-        if len(arguments) >= 2 and arguments[0] == "play":
-            window.start_channel = arguments[1]
+        window.start_request = request
+        # Made here, on the thread of the windows, which Kodi calls it on.
+        listener = navigation.Listener(window.take_request)
         window.doModal()
+        del listener
         del window
     finally:
         try:
@@ -941,3 +1195,4 @@ def run(arguments=()):
         except OSError as error:
             xbmc.log("Easy Channel: the video setting was not put back: %s" % error, xbmc.LOGWARNING)
         home.clearProperty(tv_menu.RUNNING_PROPERTY)
+        navigation.clear()

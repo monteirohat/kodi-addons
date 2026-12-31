@@ -3,23 +3,35 @@ control this device. resources/mcp.json declares the tools. For each call, the s
 RunScript(script.m3u.channels,mcp,<request file>), and run writes the answer in the response file the request names.
 
 The assistant gets the names of channels, groups and lists, never their addresses, which may hold passwords.
+
+The tools that show a screen answer at once: the screen shows on the TV after the answer, in the Easy Channel on screen,
+see navigation.py, or in an Easy Channel that this call opens.
 """
 
 import json
 import os
 import re
-import unicodedata
 
 import xbmc
-import xbmcgui
 
-from resources.lib import gui, m3u, storage, tv_menu
+from resources.lib import gui, m3u, navigation, storage
+from resources.lib.navigation import normalized
 from resources.lib.watcher import Watcher
 
 
 ADDRESS = re.compile(r"(?:\b[a-z][a-z0-9+.-]*://|\bmagnet:\?)\S*", re.IGNORECASE)
-# Channels named when a name matches several.
+# Channels and groups named when a name matches several.
 MAX_CANDIDATES = 10
+# Groups named when no group has a name.
+MAX_GROUPS = 40
+# The groups made by Easy Channel: their string, and the other names the assistant may give them.
+SPECIAL_GROUPS = {"recent": (30118, ("recent", "recents", "recentes")),
+                  "favorites": (30065, ("favorites", "favourites", "favorite", "favoritos")),
+                  "all": (30003, ("all", "all channels", "todos", "todos os canais")),
+                  "other": (30043, ("other", "others", "outros"))}
+# What each screen of channels_open shows, for its answer.
+SCREENS = {"lists": "the list manager", "repositories": "the GitHub repositories, over the list manager",
+           "removed": "the removed channels, to restore them", "settings": "the settings of Easy Channel"}
 
 
 class Failure(Exception):
@@ -35,11 +47,6 @@ class Answer:
 
 def plain(value):
     return ADDRESS.sub("[address]", str(value or ""))
-
-
-def normalized(text):
-    text = unicodedata.normalize("NFKD", text or "").encode("ascii", "ignore").decode("ascii")
-    return re.sub(r"[\W_]+", " ", text.casefold()).strip()
 
 
 def log(message, level=xbmc.LOGINFO):
@@ -123,11 +130,16 @@ def find(name, group=""):
 
 def play_channel(arguments):
     entry = find(arguments["name"], arguments.get("group", ""))
-    home = xbmcgui.Window(10000)
     result = {"playing": plain(entry["channel"]["name"]), "list": plain(entry["list_name"])}
-    if home.getProperty(tv_menu.RUNNING_PROPERTY):
-        # Easy Channel is on screen, or starting: its window cannot be reached from here, so Kodi plays the channel in
-        # its own full screen player, as Easy Channel would.
+    state = navigation.state()
+    if state == "open":
+        # The Easy Channel on screen plays it in its TV player, among the channels of the group it shows.
+        result["player"] = "Easy Channel TV player"
+        request = {"action": "play", "channel": navigation.channel_key(entry["channel"]["id"])}
+        return Answer(result, lambda: navigation.send(request))
+    if state == "starting":
+        # Easy Channel is opening, or is an older one that does not take requests: Kodi plays the channel in its own
+        # full screen player, as Easy Channel would.
         result["player"] = "Kodi full screen"
         return Answer(result, lambda: play_here(entry))
     result["player"] = "Easy Channel TV player"
@@ -145,9 +157,136 @@ def play_here(entry):
     storage.add_recent(entry["channel"]["id"])
 
 
+# Screens
+
+def show(request, result):
+    """Answer at once, and show the request on the TV once the answer is sent: in the Easy Channel on screen, or in one
+    that this call opens."""
+    if navigation.state() == "closed":
+        result["easy_channel"] = "opens now"
+        return Answer(result, lambda: gui.run(request))
+    result["easy_channel"] = "was open"
+    return Answer(result, lambda: navigation.send(request))
+
+
+def group_label(key):
+    return gui.text(SPECIAL_GROUPS[key][0])
+
+
+def names_text(names, limit):
+    return "; ".join(plain(name) for name in names[:limit]) + ("; ..." if len(names) > limit else "")
+
+
+def resolve_group(name):
+    """A group the assistant names: ("special", key) for a group made by Easy Channel, or ("group", its name as Easy
+    Channel shows it): the group named so, or else the only one whose name starts with or holds it. Raises Failure."""
+    wanted = normalized(name)
+    if not wanted:
+        raise Failure("Say which group to show.")
+    for key, (string_id, names) in SPECIAL_GROUPS.items():
+        if wanted in names or wanted == normalized(gui.text(string_id)):
+            return "special", key
+    groups = list(dict.fromkeys(group for entry in entries() for group in entry["groups"]))
+    for test in (lambda text: text == wanted, lambda text: text.startswith(wanted), lambda text: wanted in text):
+        matches = [group for group in groups if test(normalized(group))]
+        # Groups whose names differ only in case or accents are taken as one.
+        if matches and len({normalized(group) for group in matches}) == 1:
+            return "group", matches[0]
+        if matches:
+            raise Failure("Several groups match %s: %s. Ask the user which one, and call again with its full name."
+                          % (name, names_text(matches, MAX_CANDIDATES)))
+    raise Failure("No group is named %s. The groups are: %s, besides recent, favorites, all and other."
+                  % (name, names_text(groups, MAX_GROUPS)))
+
+
+def in_special(entry, key):
+    """Whether a channel is in a group made by Easy Channel."""
+    channel_id = entry["channel"]["id"]
+    if key == "favorites":
+        return channel_id in storage.get_favorites()
+    if key == "recent":
+        return channel_id in storage.get_recents()
+    if key == "other":
+        return not entry["groups"]
+    return True
+
+
+def playing_entry():
+    """The channel of Easy Channel that plays now, or None."""
+    player = xbmc.Player()
+    try:
+        if not player.isPlaying():
+            return None
+        playing = m3u.base_url(player.getPlayingFile())
+    except RuntimeError:
+        return None
+    return next((entry for entry in entries() if m3u.base_url(entry["channel"]["url"]) == playing), None)
+
+
+def open_screen(arguments):
+    screen = arguments.get("screen") or ("search" if arguments.get("query") else "channels")
+    if screen != "channels" and (arguments.get("group") or arguments.get("channel")):
+        raise Failure("group and channel go with the screen channels.")
+    if screen != "search" and arguments.get("query"):
+        raise Failure("query goes with the screen search.")
+    request, result = {"action": screen}, {"screen": screen}
+    if screen == "channels":
+        kind = name = None
+        if arguments.get("group"):
+            kind, name = resolve_group(arguments["group"])
+            request["special" if kind == "special" else "group"] = name
+            result["group"] = group_label(name) if kind == "special" else plain(name)
+        if arguments.get("channel"):
+            entry = find(arguments["channel"], name if kind == "group" else "")
+            if kind == "special" and not in_special(entry, name):
+                raise Failure("%s is not in %s." % (plain(entry["channel"]["name"]), group_label(name)))
+            request["channel"] = navigation.channel_key(entry["channel"]["id"])
+            result["selected"] = plain(entry["channel"]["name"])
+            result["note"] = "The channel is selected, not playing: OK on the remote, or channels_play, plays it."
+    elif screen == "search":
+        query = (arguments.get("query") or "").strip()
+        if not normalized(query):
+            raise Failure("Say what to search for: part of the name of a channel.")
+        request["query"] = query
+        names = list(dict.fromkeys(plain(entry["channel"]["name"]) for entry in entries()
+                                   if normalized(query) in normalized(entry["channel"]["name"])))
+        result["query"], result["matching"] = query, len(names)
+        result["channels"] = names[:MAX_CANDIDATES]
+    elif screen == "player":
+        entry = playing_entry()
+        if entry is None:
+            raise Failure("No channel of Easy Channel plays now. channels_play plays one.")
+        result["playing"] = plain(entry["channel"]["name"])
+    elif screen == "removed":
+        result["removed"] = len(storage.get_removed())
+        if not result["removed"]:
+            result["note"] = "No channel was removed; Easy Channel says so on the TV."
+    if screen in SCREENS:
+        result["shows"] = SCREENS[screen]
+    return show(request, result)
+
+
+def player_action(arguments):
+    action = arguments["action"]
+    entry = playing_entry()
+    if entry is None:
+        raise Failure("No channel of Easy Channel plays now. channels_play plays one.")
+    result = {"playing": plain(entry["channel"]["name"]), "action": action}
+    if action == "list":
+        request = {"action": "channels", "channel": navigation.channel_key(entry["channel"]["id"])}
+        result["note"] = "The channel guide shows, with the channel playing in its preview."
+    else:
+        request = {"action": action}
+        if action in ("next", "previous"):
+            result["note"] = "The TV player changes to the %s channel of the group, and shows its name on its bar." % action
+    return show(request, result)
+
+
 TOOLS = {
     "channels_list": list_channels,
     "channels_play": play_channel,
+    "channels_open": open_screen,
+    "channels_player": player_action,
 }
 
 
