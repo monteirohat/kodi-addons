@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<addon id="script.easy.weather" name="Easy Weather" version="1.1.0" provider-name="Monteiro">
+<addon id="script.easy.weather" name="Easy Weather" version="1.2.0" provider-name="Monteiro">
   <requires>
     <import addon="xbmc.python" version="3.0.1" />
   </requires>
@@ -16,7 +16,7 @@
     <license>MIT</license>
     <website>https://github.com/monteirohat/kodi-addons</website>
     <source>https://github.com/monteirohat/kodi-addons/tree/main/script.easy.weather</source>
-    <news>1.1.0 - OK on a day of Next days opens the screen of that day: its sky, the highest and lowest, the temperature it feels like, the chance and amount of rain, the wind with its direction and gusts, the average humidity, the UV index, the sunrise and the sunset, and its hours, which Left and Right go through. Today also has the weather now. Left and Right on the row of the days move to the other days, and Back returns to Next days with the last day selected. The forecast now brings these details of each day in the same request; one kept by an older version is fetched again at once. 1.0.1 - The icon of drizzle shows small drops of water under a cloud, as round dots looked like snow or hail. 1.0.0 - First release.</news>
+    <news>1.2.0 - An AI assistant, as Claude or ChatGPT, can use Easy Weather through Easy AI, when it is turned on: tell the weather now and the forecast of the week or of a day, from the last forecast, without waiting for the internet, and show Today, Next days, Location or the screen of a day on the TV. Opening Easy Weather while it is open, as from the home screen, shows the one already open instead of a second one. 1.1.0 - OK on a day of Next days opens the screen of that day: its sky, the highest and lowest, the temperature it feels like, the chance and amount of rain, the wind with its direction and gusts, the average humidity, the UV index, the sunrise and the sunset, and its hours, which Left and Right go through. Today also has the weather now. Left and Right on the row of the days move to the other days, and Back returns to Next days with the last day selected. The forecast now brings these details of each day in the same request; one kept by an older version is fetched again at once. 1.0.1 - The icon of drizzle shows small drops of water under a cloud, as round dots looked like snow or hail. 1.0.0 - First release.</news>
     <assets>
       <icon>resources/icon.png</icon>
       <fanart>resources/fanart.jpg</fanart>

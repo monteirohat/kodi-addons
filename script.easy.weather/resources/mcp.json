@@ -1,0 +1,48 @@
+{
+ "version": 1,
+ "tools": [
+  {
+   "name": "weather_now",
+   "title": "Weather now",
+   "description": "The weather now at the place of Easy Weather, from the forecast it keeps, without waiting for the internet: the sky, the temperature, the temperature it feels like, the humidity, the wind and where it comes from, and the UV index; today's highest and lowest, chance and amount of rain, sunrise and sunset; and the next hours. It gives the place and when the forecast was updated. The sky and the wind directions are in the language of Kodi. Use it for questions about the weather now or today.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "hours": {"type": "integer", "minimum": 0, "maximum": 23, "default": 6, "description": "How many of the next hours to give."}
+    },
+    "additionalProperties": false
+   },
+   "annotations": {"readOnlyHint": true, "idempotentHint": true},
+   "timeout": 30
+  },
+  {
+   "name": "weather_forecast",
+   "title": "Forecast",
+   "description": "The forecast of the next 7 days at the place of Easy Weather, from the forecast it keeps, without waiting for the internet: for each day its date and weekday, the sky, the highest and lowest, the temperature it feels like, the chance and amount of rain, the wind and its gusts, the humidity, the UV index, the sunrise and the sunset. With day, only that day, with its hours. It gives the place and when the forecast was updated.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "day": {"type": "string", "maxLength": 40, "description": "today, tomorrow, a day of the week, as saturday or sábado, the next one from today, or a date as 2027-01-02."}
+    },
+    "additionalProperties": false
+   },
+   "annotations": {"readOnlyHint": true, "idempotentHint": true},
+   "timeout": 30
+  },
+  {
+   "name": "weather_open",
+   "title": "Show the weather",
+   "description": "Show Easy Weather on the TV, opening it when it is closed, on a screen: today, the main screen, with the weather now and the next 24 hours; next_days, the forecast of the week; location, where the city is chosen; or day, the screen of one day, with its details and hours. It returns at once, and the TV shows the screen a moment later. Back on the remote returns from the screen of a day to Next days, and then closes Easy Weather. To answer a question about the weather, weather_now and weather_forecast are enough; use this one when the user asks to see it.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "screen": {"type": "string", "enum": ["today", "next_days", "location", "day"], "default": "today"},
+     "day": {"type": "string", "maxLength": 40, "description": "With day: today, tomorrow, a day of the week, as saturday or sábado, the next one from today, or a date as 2027-01-02."}
+    },
+    "additionalProperties": false
+   },
+   "annotations": {"idempotentHint": true},
+   "timeout": 30
+  }
+ ]
+}

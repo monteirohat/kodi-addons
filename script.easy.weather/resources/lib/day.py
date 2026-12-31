@@ -95,6 +95,16 @@ class DayWindow(xbmcgui.WindowXMLDialog):
             self.date = later[0] if later else dates[-1]
         self.day_list.selectItem(dates.index(self.date))
 
+    def show_date(self, date):
+        """Show another day of the row, as the AI assistant asks, with the focus on the days."""
+        with self.lock:
+            if date in self.dates and date != self.date:
+                self.day_list.selectItem(self.dates.index(date))
+                self.date = date
+                self.shown = None
+                self.refresh()
+        self.setFocusId(DAYS)
+
     def follow_days(self):
         """Show the day selected on the row of the days."""
         with self.lock:

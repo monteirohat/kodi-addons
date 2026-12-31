@@ -3,6 +3,8 @@ OK on a day of Next days opens the screen of that day, in day.py.
 
 The last forecast shows at once. A worker fetches a new one when it is older than 30 minutes, and when that fails it
 keeps the last one on the screen, says from when it is, and tries again by itself after a while.
+
+The window also shows what the AI assistant asks for, see navigation.py.
 """
 
 import os
@@ -12,7 +14,7 @@ import time
 import xbmc
 import xbmcgui
 
-from resources.lib import kodi, store, weather
+from resources.lib import kodi, navigation, store, weather
 from resources.lib.day import DayWindow
 from resources.lib.kodi import PROFILE, TITLE, text, weather_icon
 
@@ -55,8 +57,16 @@ class MainWindow(xbmcgui.WindowXML):
         # The dates of the days of Next days, and the screen of a day while it is open.
         self.day_dates = []
         self.day_window = None
+        # What to show once the window is ready, as the AI assistant asks, see handle; and a request to show once the
+        # screen of a day closed.
+        self.start_request = None
+        self.pending = None
+        self.window_id = None
 
     def onInit(self):
+        if self.window_id is None:
+            self.window_id = xbmcgui.getCurrentWindowId()
+        navigation.on_top(self.window_id)
         if self.loaded:
             return
         self.loaded = True
@@ -79,6 +89,70 @@ class MainWindow(xbmcgui.WindowXML):
             self.setFocusId(SEARCH_BUTTON)
         self.worker = threading.Thread(target=self.loop, daemon=True)
         self.worker.start()
+        request, self.start_request = self.start_request, None
+        if request:
+            self.handle(request, starting=True)
+        # A request sent while Easy Weather was opening.
+        self.take_request()
+
+    # Requests of the AI assistant, and of a start while Easy Weather is open
+
+    def take_request(self):
+        """Show the request that waits. The screen of a day shows another day itself; for the rest it closes, and the
+        request shows once it closed, see open_day. Called by the Listener of navigation.py."""
+        if not self.loaded:
+            # onInit takes it.
+            return
+        request = navigation.take() or self.pending
+        self.pending = None
+        if not request:
+            return
+        if not self.day_window:
+            self.handle(request)
+            return
+        date = self.request_date(request)
+        if request.get("action") == "day" and date in self.day_window.dates:
+            navigation.to_front()
+            self.day_window.show_date(date)
+            return
+        self.pending = request
+        self.day_window.close()
+
+    @staticmethod
+    def request_date(request):
+        """The day of a request, in place seconds, or None."""
+        try:
+            return weather.place_seconds(request.get("date") or "")
+        except ValueError:
+            return None
+
+    def handle(self, request, starting=False):
+        """Show what a request asks for, with the screen of a day closed. Its action is show, to bring Easy Weather to
+        the front; today, days or place, a section; or day, with a date as 2027-01-02, the screen of that day. Without a
+        place, the window stays on Location."""
+        if not starting:
+            navigation.to_front()
+        action = request.get("action")
+        if not self.place and action in ("today", "days", "day"):
+            action = "place"
+        if action == "today":
+            self.show_section("today")
+            self.setFocusId(GROUPS)
+        elif action in ("days", "place"):
+            self.show_section(action)
+            self.setFocusId(GROUPS)
+            self.focus_section()
+        elif action == "day":
+            self.show_section("days")
+            date = self.request_date(request)
+            if date in self.day_dates:
+                self.day_list.selectItem(self.day_dates.index(date))
+                self.setFocusId(DAYS)
+                self.open_day()
+            else:
+                # No forecast with that day yet: Next days shows the days once one arrives.
+                self.setFocusId(GROUPS)
+                self.focus_section()
 
     # The forecast
 
@@ -332,6 +406,9 @@ class MainWindow(xbmcgui.WindowXML):
             if window.date in self.day_dates:
                 self.day_list.selectItem(self.day_dates.index(window.date))
         del window
+        if self.pending:
+            # A request closed the screen of the day: it shows once this ends.
+            navigation.ring()
 
     def day_source(self):
         """What the screen of a day shows: the forecast now, the place, the units and the line of the status."""
@@ -389,10 +466,33 @@ class MainWindow(xbmcgui.WindowXML):
         self.close()
 
 
-def run():
-    window = MainWindow("script-easy-weather-main.xml", kodi.PATH, "default", "1080i")
-    window.doModal()
-    # The worker stops when the window closes; wait for it, as it still changes the window.
-    if window.worker:
-        window.worker.join(10)
-    del window
+def run(arguments=()):
+    """Open Easy Weather. arguments are the ones of RunScript, as screen=days or day=2027-01-02, see
+    navigation.from_arguments, or a request of the AI assistant, see MainWindow.handle. When Easy Weather is already
+    open, the one on screen shows the request instead, and no other opens over it."""
+    request = arguments if isinstance(arguments, dict) else navigation.from_arguments(arguments)
+    state = navigation.state()
+    if state == "open":
+        navigation.send(request or {"action": "show"})
+        return
+    if state == "starting":
+        # Another start is opening it, as when OK was pressed twice. It takes the request once its window shows.
+        if request:
+            navigation.send(request)
+        return
+    navigation.opened()
+    try:
+        window = MainWindow("script-easy-weather-main.xml", kodi.PATH, "default", "1080i")
+        window.start_request = request
+        # Made here, on the thread of the windows, which Kodi calls it on.
+        listener = navigation.Listener(window.take_request)
+        window.doModal()
+        del listener
+        # Closed: a start from now on opens it again.
+        navigation.closed()
+        # The worker stops when the window closes; wait for it, as it still changes the window.
+        if window.worker:
+            window.worker.join(10)
+        del window
+    finally:
+        navigation.closed()
