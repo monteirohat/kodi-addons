@@ -1,6 +1,6 @@
 # Easy AI
 
-Easy AI lets an AI assistant, such as Claude or ChatGPT, control Kodi when you ask it to: "pause the movie", "what is downloading?", "download the next episode of Super Wings", "put on ESPN". It is a server of the [Model Context Protocol](https://modelcontextprotocol.io) (MCP), the protocol assistants use to run tools, with tools for Kodi and for the add-ons that offer their own, as [Easy Movie](../script.m3u.movies/README.md#ai-assistant) and [Easy Channel](../script.m3u.channels/README.md#ai-assistant). Its window, in the design of Easy Channel, Easy Movie and the Monteiro skin, turns it on and shows what the assistant does.
+Easy AI lets an AI assistant, such as Claude or ChatGPT, control Kodi when you ask it to: "pause the movie", "what is downloading?", "download the next episode of Super Wings", "put on ESPN". It is a server of the [Model Context Protocol](https://modelcontextprotocol.io) (MCP), the protocol assistants use to run tools, with tools for Kodi and for the add-ons that offer their own, as [Easy Movie](../script.m3u.movies/README.md#ai-assistant), [Easy Channel](../script.m3u.channels/README.md#ai-assistant), [Easy Weather](../script.easy.weather/README.md#ai-assistant) and [Easy Network](../script.easy.network/README.md#ai-assistant). Its window, in the design of Easy Channel, Easy Movie and the Monteiro skin, turns it on and shows what the assistant does.
 
 From 1.1.0 the assistant can also live on the TV itself: Easy AI installs Claude Code, Codex or Antigravity, the programs that Anthropic, OpenAI and Google make for their assistants, signs them in to your own Claude, ChatGPT or Google account with a QR code, and lets you ask them with the remote, or by voice from an iPhone, with Siri. From 1.2.0 the same conversation also opens on a phone, from a QR code, to speak or type one message after another. There is no API key and no API cost: each answer goes through your account with the maker, under its terms, as when you use that program on a computer.
 
@@ -216,7 +216,7 @@ Kodi:
 | `restart_kodi` | Restarts Kodi. Refused while something plays, unless the user confirmed. |
 | `reboot_device` | Restarts the device. Refused while something plays, unless the user confirmed. |
 
-Easy Movie adds `movies_downloads`, `movies_search`, `movies_details`, `movies_sources`, `movies_download`, `movies_pause_download`, `movies_remove_download` and `movies_play`, and Easy Channel adds `channels_list` and `channels_play`, from Easy Movie 1.8.0 and Easy Channel 1.3.0 on.
+Easy Movie adds `movies_downloads`, `movies_search`, `movies_details`, `movies_sources`, `movies_download`, `movies_pause_download`, `movies_remove_download` and `movies_play`, and Easy Channel adds `channels_list` and `channels_play`, from Easy Movie 1.8.0 and Easy Channel 1.3.0 on. Easy Weather adds `weather_now`, `weather_forecast` and `weather_open`, from Easy Weather 1.2.0 on, and Easy Network adds `network_devices`, `network_scan` and `network_open`.
 
 There is no tool to run commands or to delete files. The paths of what plays are reduced to a file name, and web addresses to the word stream, since they may carry passwords. Easy Movie and Easy Channel give names, never the addresses of their lists, addons or sources.
 

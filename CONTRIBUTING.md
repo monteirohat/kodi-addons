@@ -32,8 +32,9 @@ To share a Kodi log, enable **Settings > System > Logging > Enable debug logging
 | [Easy Connect](script.easy.connect/README.md) | `script.easy.connect` | Manage the Wi-Fi of LibreELEC: the current network with its password, the networks in range and the known ones. |
 | [Easy Bluetooth](script.easy.bluetooth/README.md) | `script.easy.bluetooth` | Pair and connect Bluetooth devices: the paired devices with their battery, and the ones nearby. |
 | [Monteiro Add-ons](script.monteiro.addons/README.md) | `script.monteiro.addons` | List the add-ons of each repository with their categories. The Monteiro skin opens it from Repositories. |
-| [Easy AI](script.easy.ai/README.md) | `script.easy.ai` | Let an AI assistant, as Claude or ChatGPT, control Kodi, Easy Movie and Easy Channel through the Model Context Protocol. The Monteiro skin opens it from AI, in the settings. |
+| [Easy AI](script.easy.ai/README.md) | `script.easy.ai` | Let an AI assistant, as Claude or ChatGPT, control Kodi, Easy Movie, Easy Channel, Easy Weather and Easy Network through the Model Context Protocol. The Monteiro skin opens it from AI, in the settings. |
 | [Easy Weather](script.easy.weather/README.md) | `script.easy.weather` | Show the weather now, the next 24 hours and the next days, from Open-Meteo. The Monteiro skin opens it from Weather on the home screen, which shows the temperature. |
+| [Easy Network](script.easy.network/README.md) | `script.easy.network` | Show the devices on the home network with their names, kinds and makers, and notify when a new one joins. The Monteiro skin opens it from Network on the home screen, which shows the devices online. |
 | Monteiro | `repository.monteiromedia` | Register this repository in Kodi for installation and updates. |
 
 ## Publish on GitHub
@@ -76,6 +77,7 @@ The name shown in Kodi is **Monteiro**. The technical ID remains `repository.mon
 | `script.monteiro.addons/` | Monteiro Add-ons source and documentation. |
 | `script.easy.ai/` | Easy AI source and documentation. |
 | `script.easy.weather/` | Easy Weather source and documentation. |
+| `script.easy.network/` | Easy Network source and documentation. |
 | `repository.monteiromedia/` | Repository registration add-on. |
 | `repository/addons.xml` | Generated Kodi add-on catalog. |
 | `repository/addons.xml.md5` | Catalog change indicator used by Kodi. |
@@ -106,6 +108,9 @@ The name shown in Kodi is **Monteiro**. The technical ID remains `repository.mon
 | `tools/generate_easy_ai_art.py` | Generator of the Easy AI icon, fanart, header symbol and the sparkles of its window. |
 | `tools/generate_easy_weather_skin.py` | Generator of the Easy Weather window layout. |
 | `tools/generate_easy_weather_art.py` | Generator of the Easy Weather icon, fanart, header symbol and the icons of the weather and its details. |
+| `tools/generate_easy_network_skin.py` | Generator of the Easy Network window layouts. |
+| `tools/generate_easy_network_art.py` | Generator of the Easy Network icon, fanart, header symbol, screenshots and the icons of the kinds of devices. |
+| `tools/generate_easy_network_oui.py` | Generator of the table of makers of Easy Network, from the MA-L list of the IEEE. |
 | `tools/generate_hdmi_switcher_skin.py` | Generator of the HDMI Switcher window layout. |
 | `tools/generate_hdmi_switcher_art.py` | Generator of the HDMI Switcher icon, fanart, header symbol, and display icon. |
 | `.github/workflows/publish-repository.yml` | Build and publish workflow, including the GitHub Pages site. |

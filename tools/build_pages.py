@@ -43,6 +43,8 @@ ASSETS = {
     "easy-ai.jpg": "script.easy.ai/resources/screenshots/screenshot-01.jpg",
     "easy-weather.png": "script.easy.weather/resources/icon.png",
     "easy-weather.jpg": "script.easy.weather/resources/screenshots/screenshot-01.jpg",
+    "easy-network.png": "script.easy.network/resources/icon.png",
+    "easy-network.jpg": "script.easy.network/resources/screenshots/screenshot-01.jpg",
     "monteiro-skin.png": "skin.monteiro/resources/icon.png",
     "monteiro-skin.jpg": ".github/assets/monteiro-skin.jpg",
     "easy-channel.gif": ".github/assets/easy-channel.gif",
@@ -223,7 +225,7 @@ HOME = Template("""<!doctype html>
 <section id="addons">
   <div class="wrap">
     <p class="eyebrow">Add-ons</p>
-    <h2 class="title">Eleven add-ons and a skin, one design</h2>
+    <h2 class="title">Twelve add-ons and a skin, one design</h2>
     <p class="lead">Made for the remote control, with the same dark interface, in English and Brazilian Portuguese.</p>
     <div class="cards">
       <a class="card" href="#easy-channel"><img src="assets/easy-channel.png" alt=""><h3>Easy Channel</h3><p>Live TV from M3U lists in a TV box style screen that keeps only the channels that work.</p><div class="version">Version ${channel_version} &middot; Video add-ons</div></a>
@@ -235,8 +237,9 @@ HOME = Template("""<!doctype html>
       <a class="card" href="#easy-speed"><img src="assets/easy-speed.png" alt=""><h3>Easy Speed</h3><p>The speed of your internet on the servers of fast.com, and a check of the connection step by step.</p><div class="version">Version ${speed_version} &middot; Program add-ons</div></a>
       <a class="card" href="#easy-connect"><img src="assets/easy-connect.png" alt=""><h3>Easy Connect</h3><p>The Wi-Fi of LibreELEC: the current network with its password, the networks in range and the known ones.</p><div class="version">Version ${connect_version} &middot; Program add-ons</div></a>
       <a class="card" href="#easy-bluetooth"><img src="assets/easy-bluetooth.png" alt=""><h3>Easy Bluetooth</h3><p>Pair and connect headphones, speakers, keyboards and game controllers, with their battery.</p><div class="version">Version ${bluetooth_version} &middot; Program add-ons</div></a>
-      <a class="card" href="#easy-ai"><img src="assets/easy-ai.png" alt=""><h3>Easy AI</h3><p>Let an AI assistant, as Claude or ChatGPT, control the TV, Easy Movie and Easy Channel when you ask.</p><div class="version">Version ${ai_version} &middot; Program add-ons</div></a>
+      <a class="card" href="#easy-ai"><img src="assets/easy-ai.png" alt=""><h3>Easy AI</h3><p>Let an AI assistant, as Claude or ChatGPT, control the TV, Easy Movie, Easy Channel, Easy Weather and Easy Network when you ask.</p><div class="version">Version ${ai_version} &middot; Program add-ons</div></a>
       <a class="card" href="#easy-weather"><img src="assets/easy-weather.png" alt=""><h3>Easy Weather</h3><p>The weather now, the next 24 hours and the week, from Open-Meteo, also on the home screen of the skin.</p><div class="version">Version ${weather_version} &middot; Program add-ons</div></a>
+      <a class="card" href="#easy-network"><img src="assets/easy-network.png" alt=""><h3>Easy Network</h3><p>Every device on your home network, with its name, kind and maker, and a notice when a new one joins.</p><div class="version">Version ${network_version} &middot; Program add-ons</div></a>
       <a class="card" href="#monteiro-skin"><img src="assets/monteiro-skin.png" alt=""><h3>Monteiro skin</h3><p>A home screen and menus in the same design, with every Easy add-on one press away.</p><div class="version">Version ${skin_version} &middot; Look and feel &gt; Skin</div></a>
     </div>
   </div>
@@ -414,10 +417,10 @@ HOME = Template("""<!doctype html>
   <div class="wrap addon flip">
     <div>
       <div class="name"><img src="assets/easy-ai.png" alt=""><h2>Easy AI</h2></div>
-      <p>Ask an AI assistant to run the TV. Claude or ChatGPT control Kodi, Easy Movie and Easy Channel when you ask, through the Model Context Protocol.</p>
+      <p>Ask an AI assistant to run the TV. Claude or ChatGPT control Kodi, Easy Movie, Easy Channel, Easy Weather and Easy Network when you ask, through the Model Context Protocol.</p>
       <ul>
         <li>An assistant on your network sees what plays, pauses, seeks, changes the volume, the subtitles and the audio, searches the library, opens add-ons and presses the keys of the remote.</li>
-        <li>With Easy Movie, it searches the catalog, lists the sources of a title, manages downloads and plays movies and episodes. With Easy Channel, it lists and plays channels.</li>
+        <li>With Easy Movie, it searches the catalog, lists the sources of a title, manages downloads and plays movies and episodes. With Easy Channel, it lists and plays channels. With Easy Weather, it tells the weather and the forecast. With Easy Network, it tells which devices are on the network and which are new.</li>
         <li>The window shows whether it runs, the private address with its secret key, the tools by add-on, the last calls and how to connect Claude and ChatGPT.</li>
       </ul>
       <a class="more" href="${github}/blob/main/script.easy.ai/README.md">Read the Easy AI guide &rarr;</a>
@@ -446,13 +449,31 @@ HOME = Template("""<!doctype html>
   </div>
 </section>
 
-<section id="monteiro-skin">
+<section id="easy-network">
   <div class="wrap addon flip">
+    <div>
+      <div class="name"><img src="assets/easy-network.png" alt=""><h2>Easy Network</h2></div>
+      <p>What is on your network, from the couch. Phones, TVs, computers, printers, cameras and speakers, each with its name, kind, maker and address.</p>
+      <ul>
+        <li>The devices online first, then the ones that left, with when they were last seen, and filters for the online, new and offline ones. <b>OK</b> on a device opens its details and services.</li>
+        <li>Rename a device, mark it as known, test it again, wake it up or forget it.</li>
+        <li>A service searches the network every few minutes, lighter while something plays, and notifies when a new device joins it. <b>Network</b> on the home screen of the Monteiro skin shows how many devices are online.</li>
+      </ul>
+      <a class="more" href="${github}/blob/main/script.easy.network/README.md">Read the Easy Network guide &rarr;</a>
+    </div>
+    <div class="media">
+      <img class="shot" src="assets/easy-network.jpg" alt="Easy Network: the devices on the network" width="1280" height="720" loading="lazy">
+    </div>
+  </div>
+</section>
+
+<section id="monteiro-skin">
+  <div class="wrap addon">
     <div>
       <div class="name"><img src="assets/monteiro-skin.png" alt=""><h2>Monteiro skin</h2></div>
       <p>A Kodi skin in the design of the add-ons. Its home screen opens the Easy add-ons directly, and its settings, menus, keyboard and player bars share their dark look and steel blue focus.</p>
       <ul>
-        <li><b>TV</b> and <b>Movies</b> open Easy Channel and Easy Movie, <b>Music</b> opens Easy Music, <b>Weather</b> opens Easy Weather and shows the temperature, <b>Pictures</b> opens Easy Picture, <b>Files</b> opens Easy Files, and <b>Speed</b> opens Easy Speed.</li>
+        <li><b>TV</b> and <b>Movies</b> open Easy Channel and Easy Movie, <b>Music</b> opens Easy Music, <b>Weather</b> opens Easy Weather and shows the temperature, <b>Pictures</b> opens Easy Picture, <b>Files</b> opens Easy Files, <b>Speed</b> opens Easy Speed, and <b>Network</b> opens Easy Network.</li>
         <li><b>Add-ons</b> opens the installed add-ons, with a toolbar for search, repositories and updates. <b>Repositories</b> lists the add-ons of each repository with their categories.</li>
         <li>Buttons for Easy Bluetooth, Easy Connect, whose icon shows the Wi-Fi signal, the settings of Kodi and the power menu.</li>
       </ul>
@@ -530,7 +551,8 @@ def home(zip_name):
                            connect_version=found.get("script.easy.connect", "1.0.0"),
                            bluetooth_version=found.get("script.easy.bluetooth", "1.0.0"),
                            ai_version=found.get("script.easy.ai", "1.0.0"),
-                           weather_version=found.get("script.easy.weather", "1.0.0"))
+                           weather_version=found.get("script.easy.weather", "1.0.0"),
+                           network_version=found.get("script.easy.network", "1.0.0"))
 
 
 def build(output):
