@@ -1,8 +1,9 @@
-"""What Downloads does to its downloads, without its window: adding the sources of the catalog, and pausing, resuming
-and taking off the list the files picked from torrents.
+"""What Downloads does to its downloads, without its window: adding the sources of the catalog, pausing, resuming and
+taking downloads off the list, also the files picked from torrents, and changing the order in which they download.
 
 The Downloads window and the AI assistant of the background service both use it, so a download added by either shows
-and behaves the same in the other. Dialogs, as the choice of another folder, are left to the caller.
+and behaves the same in the other. Dialogs, as the choice of another folder, are left to the caller. The background
+service follows the order, see priority.py: a change here asks it to at once.
 """
 
 import os
@@ -11,16 +12,19 @@ import threading
 import time
 
 import xbmc
+import xbmcgui
 
-from resources.lib import direct, folders, storage, torrents
+from resources.lib import direct, drives, folders, priority, storage, torrents
 
 
 # Direct links waiting for the background service, which downloads them. See direct.py.
 DIRECT_JOBS = os.path.join(storage.PROFILE, "direct")
 # Files picked from torrents, as episodes chosen one by one from a season pack. See torrents.read_picks.
 PICKS_FILE = os.path.join(storage.PROFILE, "picks.json")
+# The order of the downloads, and the torrents the user paused. See priority.py.
+PRIORITY_FILE = os.path.join(storage.PROFILE, "priority.json")
 # Below this many free bytes, a download folder counts as full.
-LOW_SPACE = 200 << 20
+LOW_SPACE = priority.LOW_SPACE
 
 
 def engine():
@@ -28,9 +32,15 @@ def engine():
                            android=xbmc.getCondVisibility("System.Platform.Android"))
 
 
+def slots():
+    """How many downloads download at the same time, from the settings."""
+    return min(max(storage.ADDON.getSettingInt(priority.SLOTS_SETTING), priority.MIN_SLOTS), priority.MAX_SLOTS)
+
+
 def engine_settings():
-    """Torrest settings from the add-on settings."""
-    return {"max_upload_rate": max(storage.ADDON.getSettingInt("upload_limit"), 0) * 1024}
+    """Torrest settings from the add-on settings. libtorrent may start as many torrents as the order resumes."""
+    return {"max_upload_rate": max(storage.ADDON.getSettingInt("upload_limit"), 0) * 1024,
+            "active_downloads_limit": slots() + priority.SLOW_EXTRA}
 
 
 def size_bytes(size):
@@ -43,11 +53,44 @@ def size_bytes(size):
 
 def free_space(folder):
     """Free bytes in a local folder, or None for a network folder, whose space Kodi cannot tell."""
-    try:
-        stats = os.statvfs(folder)
-    except (OSError, AttributeError):
-        return None
-    return stats.f_bavail * stats.f_frsize
+    return drives.free_space(folder)
+
+
+def follow_order():
+    """Have the background service follow the order of the downloads at once, rather than at its next check, as after a
+    download was added, paused, resumed or moved."""
+    xbmcgui.Window(10000).setProperty(priority.QUEUE_PROPERTY, "%.3f" % time.time())
+
+
+def change_order(how):
+    """Change the saved order with how, see priority.change, and have the service follow it."""
+    saved = priority.change(PRIORITY_FILE, how)
+    follow_order()
+    return saved
+
+
+def pause_torrent(downloads, info_hash, pause):
+    """Pause a torrent, which then stays paused until it is resumed, or resume it: it downloads when its turn comes."""
+    change_order(lambda saved: priority.stop(saved, info_hash, pause))
+    if pause:
+        downloads.pause(info_hash)
+
+
+def remove_torrent(downloads, info_hash, delete=False):
+    """Take a torrent off the list, deleting its files when delete."""
+    downloads.remove(info_hash, delete)
+    drop_pick(info_hash)
+    change_order(lambda saved: priority.forget(saved, info_hash))
+
+
+def request_direct(job_id, action):
+    """Ask the service to pause, resume or remove a direct link, see direct.request. One taken off the list leaves the
+    order."""
+    direct.request(DIRECT_JOBS, job_id, action)
+    if action in ("remove", "remove_files"):
+        change_order(lambda saved: priority.forget(saved, "direct:" + job_id))
+    else:
+        follow_order()
 
 
 def add_torrent(source, folder, origin=None):
@@ -66,6 +109,8 @@ def add_torrent(source, folder, origin=None):
     if origin and origin.get("id"):
         threading.Thread(target=remember_origin, args=(downloads, info_hash, folder, file_index, origin),
                          daemon=True).start()
+    # It downloads when its turn comes, after those added before.
+    follow_order()
     return info_hash, picked
 
 
@@ -82,6 +127,7 @@ def add_direct(source, folder, title, origin=None):
     job_id = direct.add(DIRECT_JOBS, source["url"], source.get("headers"), path, os.path.splitext(os.path.basename(path))[0])
     if origin and origin.get("id"):
         storage.save_origins({path: origin})
+    follow_order()
     return job_id, path
 
 
@@ -174,7 +220,8 @@ def remember_origin(downloads, info_hash, folder, file_index, origin, timeout=60
 
 
 def pause_files(downloads, info_hash, file_ids, pause):
-    """Pause files picked from a torrent, or resume them, and the torrent with them when it was paused."""
+    """Pause files picked from a torrent, or resume them, and the torrent with them when it was paused. The service then
+    pauses it again at once when it is not its turn."""
     picks = torrents.read_picks(PICKS_FILE)
     pick = picks.get(info_hash)
     if pick is None:
@@ -185,6 +232,10 @@ def pause_files(downloads, info_hash, file_ids, pause):
     if not pause:
         downloads.resume(info_hash)
     torrents.write_picks(PICKS_FILE, picks)
+    if pause:
+        follow_order()
+    else:
+        change_order(lambda saved: priority.stop(saved, info_hash, False))
 
 
 def forget_files(downloads, info_hash, file_ids, folder, delete=False):
@@ -200,6 +251,7 @@ def forget_files(downloads, info_hash, file_ids, folder, delete=False):
         downloads.remove(info_hash, delete)
         del picks[info_hash]
         torrents.write_picks(PICKS_FILE, picks)
+        change_order(lambda saved: priority.forget(saved, info_hash))
         return
     paths = []
     if delete:
@@ -224,6 +276,7 @@ def forget_held(downloads, info_hash):
     else:
         downloads.forget(info_hash)
     drop_pick(info_hash)
+    change_order(lambda saved: priority.forget(saved, info_hash))
 
 
 def drop_pick(info_hash):

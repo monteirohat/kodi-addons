@@ -5,10 +5,11 @@ RunScript(script.m3u.movies,mcp,<request file>), and run writes the answer in th
 Downloads are added, paused and taken off the list through the same code as the Downloads window, see downloads.py.
 Nothing here opens a dialog: what needs a choice of the user, as the download folder, is done in Easy Movie. The
 assistant gets names and short ids, never the addresses of lists, addons or sources, which may hold passwords, and it
-cannot delete files.
+cannot delete files. movies_open opens a screen of Easy Movie on the TV by starting Easy Movie with it, which gui.run
+hands to the Easy Movie that is open, and answers at once.
 """
 
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 import hashlib
 import json
 import os
@@ -18,7 +19,8 @@ import time
 import xbmc
 import xbmcvfs
 
-from resources.lib import cinemeta, direct, downloads, drives, folders, gui, m3u, series, storage, stremio, torrents
+from resources.lib import (cinemeta, direct, downloads, drives, folders, gui, m3u, priority, series, storage, stremio,
+                           torrents)
 from resources.lib.watcher import OPEN_TIMEOUT, Watcher
 
 
@@ -33,6 +35,9 @@ INFO_HASH = re.compile(r"^[0-9a-f]{40}$")
 IMDB_ID = re.compile(r"^tt\d+$")
 # Episodes listed at once by movies_details. A longer series is listed by season.
 MAX_EPISODES = 60
+# Seconds movies_sources waits for the addons. One that answers later is named as late, so an addon that is down
+# does not hold every answer for the whole timeout of its request while the person waits.
+ADDONS_SECONDS = 8
 
 
 class Failure(Exception):
@@ -51,8 +56,9 @@ def plain(value):
 
 
 def ref(prefix, key):
-    """A short id for an entry or a series of the lists, whose own ids are the addresses of their streams."""
-    return prefix + hashlib.sha1(key.encode("utf-8")).hexdigest()[:12]
+    """A short id for an entry or a series of the lists, whose own ids are the addresses of their streams. The main
+    window finds them by it too, for movies_open."""
+    return gui.short_id(prefix, key)
 
 
 def log(message, level=xbmc.LOGINFO):
@@ -336,7 +342,9 @@ def source_of(key):
     return found
 
 
-def sources(arguments):
+def source_target(arguments):
+    """The movie, or the episode of a series, whose sources are asked for: (IMDb id, kind, Cinemeta details, season,
+    episode). Raises Failure when the arguments do not name one."""
     imdb_id = arguments["id"].strip()
     season, episode = arguments.get("season"), arguments.get("episode")
     if not IMDB_ID.match(imdb_id):
@@ -348,6 +356,11 @@ def sources(arguments):
     if kind == "series" and season is None:
         raise Failure("Give the season and the episode: sources are listed for one episode at a time.")
     kind, meta = catalog_meta(imdb_id, kind)
+    return imdb_id, kind, meta, season, episode
+
+
+def sources(arguments):
+    imdb_id, kind, meta, season, episode = source_target(arguments)
     summary = cinemeta.summary(meta)
     origin = {"kind": kind, "id": imdb_id, "name": summary["name"], "poster": summary["poster"], "year": summary["year"]}
     item_id, title = imdb_id, summary["name"]
@@ -366,8 +379,13 @@ def sources(arguments):
         except Exception:
             return name, None
 
-    with ThreadPoolExecutor(min(len(addons), 6)) as pool:
-        answers = list(pool.map(ask, addons))
+    pool = ThreadPoolExecutor(min(len(addons), 6))
+    asked = [pool.submit(ask, addon) for addon in addons]
+    wait(asked, timeout=ADDONS_SECONDS)
+    # The late ones go on until their own timeout, after this answer is written.
+    pool.shutdown(wait=False, cancel_futures=True)
+    answers = [future.result() for future in asked if future.done() and not future.cancelled()]
+    late = [addon[0] for addon, future in zip(addons, asked) if not future.done() or future.cancelled()]
     limit = arguments.get("limit", 15)
     listed, kept, failed = [], {}, []
     now = time.time()
@@ -393,6 +411,8 @@ def sources(arguments):
     result = {"title": title, "sources": listed[:limit], "total": len(listed)}
     if failed:
         result["addons_that_failed"] = failed
+    if late:
+        result["addons_that_did_not_answer_in_time"] = late
     return result
 
 
@@ -453,7 +473,8 @@ def picked_files(engine, info_hash, pick):
 
 def download_list(engine):
     """The downloads as the Downloads window lists them: torrents, files picked from torrents, torrents the engine has
-    not loaded, and direct links, each with the id of its row."""
+    not loaded, and direct links, each with the id of its row, and the place of its download in the order in which they
+    download, see priority.py, while it has not finished."""
     folder = storage.ADDON.getSetting("download_folder")
     try:
         items = engine.torrents()
@@ -463,6 +484,8 @@ def download_list(engine):
     available = bool(folder) and drives.available(folder)
     free = downloads.free_space(folder) if available else None
     picks = torrents.read_picks(downloads.PICKS_FILE)
+    order = priority.read(downloads.PRIORITY_FILE)
+    stopped = priority.stopped(order, items)
     origins = None
     rows = []
 
@@ -478,13 +501,13 @@ def download_list(engine):
         pick = picks.get(info_hash)
         files = picked_files(engine, info_hash, pick) if pick else []
         if not files:
-            add(info_hash, torrent.get("name") or info_hash, "torrent", gui.download_status(torrent, free))
+            add(info_hash, torrent.get("name") or info_hash, "torrent", gui.download_status(torrent, free, stopped))
             continue
         if origins is None:
             origins = storage.get_origins()
         for item in files:
             add("file:%s:%d" % (info_hash, item["id"]), downloads.picked_label(item, pick.get("folder", folder), origins),
-                "file of a torrent", gui.picked_status(torrent, item, pick, free))
+                "file of a torrent", gui.picked_status(torrent, item, pick, free, stopped))
     loaded = {torrent["info_hash"] for torrent in items}
     for info_hash, saved in engine.waiting(running).items():
         if info_hash not in loaded:
@@ -492,6 +515,13 @@ def download_list(engine):
                 gui.held_status(saved, saved["folder"] or folder))
     for job in direct.jobs(downloads.DIRECT_JOBS):
         add("direct:" + job["id"], job["title"], "direct link", gui.direct_status(job))
+    # The place in the order of the downloads that have not finished, as the Downloads window numbers them. One that is
+    # not in the saved order yet, which the service adds at its next check, goes last.
+    units = [priority.unit(row["id"]) for row in rows if row["state"] != "finished"]
+    places = priority.ordered(set(units), order["order"], {unit: index for index, unit in enumerate(units)})
+    for row in rows:
+        if row["state"] != "finished":
+            row["position"] = places.index(priority.unit(row["id"])) + 1
     result = {"folder": folder or None, "folder_ready": available, "engine_running": running, "downloads": rows}
     if free is not None:
         result["free_space"] = gui.size_text(free)
@@ -506,14 +536,20 @@ def list_downloads(arguments):
     return result
 
 
-def download_row(engine, key):
-    """The row of a download by its id, and the folder. Raises Failure when there is none."""
+def find_download(engine, key):
+    """The row of a download by its id, and the list of the downloads. Raises Failure when there is none."""
     if not re.match(r"^(?:[0-9a-f]{40}|file:[0-9a-f]{40}:\d+|held:[0-9a-f]{40}|direct:[\w-]+)$", key):
         raise Failure("%s is not the id of a download. List them with movies_downloads." % key)
     listing = download_list(engine)
     row = next((row for row in listing["downloads"] if row["id"] == key), None)
     if row is None:
         raise Failure("No download has the id %s. List them with movies_downloads." % key)
+    return row, listing
+
+
+def download_row(engine, key):
+    """The row of a download by its id, and the folder. Raises Failure when there is none."""
+    row, listing = find_download(engine, key)
     return row, listing["folder"]
 
 
@@ -525,7 +561,7 @@ def pause_download(arguments):
         raise Failure("%s has finished downloading." % row["name"])
     try:
         if key.startswith("direct:"):
-            direct.request(downloads.DIRECT_JOBS, key[len("direct:"):], "pause" if pause else "resume")
+            downloads.request_direct(key[len("direct:"):], "pause" if pause else "resume")
         elif key.startswith("held:"):
             raise Failure("%s waits for its download folder, as when its drive is unplugged, and cannot be paused or "
                           "resumed until the folder is back." % row["name"])
@@ -533,10 +569,27 @@ def pause_download(arguments):
             _, info_hash, file_id = key.split(":")
             downloads.pause_files(engine, info_hash, [int(file_id)], pause)
         else:
-            (engine.pause if pause else engine.resume)(key)
+            downloads.pause_torrent(engine, key, pause)
     except torrents.EngineError as error:
         raise Failure("The download engine refused: %s" % plain(error))
     return {"id": key, "name": row["name"], "paused" if pause else "resumed": True}
+
+
+def move_download(arguments):
+    """Change the turn of a download, as Menu on a row of the Downloads window does: first, last, or one place up or
+    down in the order in which the downloads download. A file picked from a torrent moves with its torrent. The
+    background service then pauses and resumes downloads to follow the order, see priority.py."""
+    key, where = arguments["id"].strip(), arguments.get("where", "first")
+    if where not in ("first", "last", "up", "down"):
+        raise Failure("where is first, last, up or down.")
+    row, listing = find_download(downloads.engine(), key)
+    if "position" not in row:
+        raise Failure("%s has finished downloading." % row["name"])
+    places = {priority.unit(each["id"]): each["position"] for each in listing["downloads"] if "position" in each}
+    units = priority.moved(sorted(places, key=places.get), priority.unit(key), where)
+    downloads.change_order(lambda saved: priority.place(saved, units))
+    return {"id": key, "name": row["name"], "position": units.index(priority.unit(key)) + 1,
+            "downloads_at_once": downloads.slots()}
 
 
 def remove_download(arguments):
@@ -553,15 +606,14 @@ def remove_download(arguments):
                       "Ask the user, and call again with force true if they agree." % row["name"])
     try:
         if key.startswith("direct:"):
-            direct.request(downloads.DIRECT_JOBS, key[len("direct:"):], "remove")
+            downloads.request_direct(key[len("direct:"):], "remove")
         elif key.startswith("file:"):
             _, info_hash, file_id = key.split(":")
             downloads.forget_files(engine, info_hash, [int(file_id)], folder or "")
         elif key.startswith("held:"):
             downloads.forget_held(engine, key[len("held:"):])
         else:
-            engine.remove(key, False)
-            downloads.drop_pick(key)
+            downloads.remove_torrent(engine, key)
     except torrents.EngineError as error:
         raise Failure("The download engine refused: %s" % plain(error))
     return {"id": key, "name": row["name"], "removed_from_list": True, "files_kept": True}
@@ -650,6 +702,58 @@ def watch_link(source):
         watcher.shutdown()
 
 
+def open_screen(arguments):
+    """Open a screen of Easy Movie on the TV, by starting Easy Movie with it, see gui.screen_request, and answer at
+    once, without waiting for it to show. When Easy Movie is open, it gets the screen from the start, see gui.run. The
+    ids are checked first, so that the assistant hears of a wrong one."""
+    screen = arguments.get("screen", "home")
+    if screen not in gui.SCREEN_NAMES:
+        raise Failure("screen is one of %s." % ", ".join(gui.SCREEN_NAMES))
+    # Kodi opens no window while a dialog is open, as the controls of Easy Movie, which stay over its videos.
+    if xbmc.getCondVisibility("Window.IsActive(fullscreenvideo) + System.HasActiveModalDialog"):
+        raise Failure("A video plays on the TV with its controls over it, and Kodi opens no screen over them. Opening a "
+                      "screen does not stop the video: ask the user whether to stop it first, or open the screen once "
+                      "it ends.")
+    request, result = {"screen": screen}, {"screen": screen, "opening": True}
+    if screen == "search":
+        query = (arguments.get("query") or "").strip()
+        if query:
+            request["query"] = result["query"] = query
+    elif screen == "details":
+        key = (arguments.get("id") or "").strip()
+        if not key:
+            raise Failure("Give the id of the title: its library id or its IMDb id, as movies_search gives them.")
+        if IMDB_ID.match(key):
+            kind, meta = catalog_meta(key, arguments.get("kind"))
+            request.update(id=key, kind=kind)
+            result.update(title=cinemeta.summary(meta)["name"], type=kind)
+        else:
+            library = Library()
+            item, show = library.get(key)
+            # An episode opens the details of its series, which list it.
+            described = library.describe(show or item)
+            request["id"] = key
+            result.update(title=described["name"], type=described["type"])
+    elif screen == "sources":
+        if not (arguments.get("id") or "").strip():
+            raise Failure("Give the IMDb id of the title, as movies_search gives it.")
+        imdb_id, kind, meta, season, episode = source_target(arguments)
+        name = cinemeta.summary(meta)["name"]
+        if kind == "series":
+            episodes = cinemeta.episodes(meta)
+            if episodes and (season, episode) not in {(each[0], each[1]) for each in episodes}:
+                raise Failure("%s has no episode %d in season %d in the catalog." % (name, episode, season))
+        if not stream_addons(kind, "%s:%d:%d" % (imdb_id, season, episode) if kind == "series" else imdb_id):
+            raise Failure("No addon of Easy Movie gives sources for this title. Addons are added in Easy Movie.")
+        request.update(id=imdb_id, kind=kind)
+        result.update(title=name, type=kind)
+        if kind == "series":
+            request.update(season=season, episode=episode)
+            result.update(season=season, episode=episode)
+    xbmc.executebuiltin(gui.open_command(request))
+    return result
+
+
 TOOLS = {
     "movies_downloads": list_downloads,
     "movies_search": search,
@@ -657,8 +761,10 @@ TOOLS = {
     "movies_sources": sources,
     "movies_download": add_download,
     "movies_pause_download": pause_download,
+    "movies_move_download": move_download,
     "movies_remove_download": remove_download,
     "movies_play": play,
+    "movies_open": open_screen,
 }
 
 

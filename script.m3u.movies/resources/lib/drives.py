@@ -30,3 +30,12 @@ def available(folder):
     if "://" in folder:
         return True
     return os.path.isdir(folder) and os.access(folder, os.W_OK) and mounted(folder)
+
+
+def free_space(folder):
+    """Free bytes in a local folder, or None for a network folder, whose space cannot be told here."""
+    try:
+        stats = os.statvfs(folder)
+    except (OSError, AttributeError):
+        return None
+    return stats.f_bavail * stats.f_frsize

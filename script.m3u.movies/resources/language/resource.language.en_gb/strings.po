@@ -977,10 +977,6 @@ msgctxt "#30310"
 msgid "No addon with sources is installed for this title. Add one in Addons, next to the Movies and Series tabs."
 msgstr ""
 
-msgctxt "#30311"
-msgid "OK: download the torrent or play the link  ·  Left: back"
-msgstr ""
-
 msgctxt "#30312"
 msgid "No space left in the folder"
 msgstr ""
@@ -1106,7 +1102,7 @@ msgid "Download"
 msgstr ""
 
 msgctxt "#30351"
-msgid "Waiting"
+msgid "Queued"
 msgstr ""
 
 msgctxt "#30352"
@@ -1503,4 +1499,252 @@ msgstr ""
 
 msgctxt "#30457"
 msgid "OK: type a title  ·  Back: close"
+msgstr ""
+
+msgctxt "#30461"
+msgid "All"
+msgstr ""
+
+msgctxt "#30464"
+msgid "Paused"
+msgstr ""
+
+msgctxt "#30465"
+msgid "Finished"
+msgstr ""
+
+msgctxt "#30466"
+msgid "Waiting for the folder"
+msgstr ""
+
+msgctxt "#30467"
+msgid "Order"
+msgstr ""
+
+msgctxt "#30468"
+msgid "Priority"
+msgstr ""
+
+msgctxt "#30469"
+msgid "Name"
+msgstr ""
+
+msgctxt "#30470"
+msgid "Progress"
+msgstr ""
+
+msgctxt "#30471"
+msgid "Size"
+msgstr ""
+
+msgctxt "#30472"
+msgid "Date added"
+msgstr ""
+
+msgctxt "#30473"
+msgid "Status"
+msgstr ""
+
+msgctxt "#30474"
+msgid "Speed"
+msgstr ""
+
+msgctxt "#30475"
+msgid "At the same time"
+msgstr ""
+
+msgctxt "#30476"
+msgid "Order the downloads by"
+msgstr ""
+
+msgctxt "#30477"
+msgid "Left"
+msgstr ""
+
+msgctxt "#30478"
+msgid "{0} downloads"
+msgstr ""
+
+msgctxt "#30479"
+msgid "1 download"
+msgstr ""
+
+msgctxt "#30480"
+msgid "{0} downloading"
+msgstr ""
+
+msgctxt "#30481"
+msgid "{0} queued"
+msgstr ""
+
+msgctxt "#30482"
+msgid "Download first"
+msgstr ""
+
+msgctxt "#30483"
+msgid "Download last"
+msgstr ""
+
+msgctxt "#30484"
+msgid "Move in the queue"
+msgstr ""
+
+msgctxt "#30485"
+msgid "Moving in the queue"
+msgstr ""
+
+msgctxt "#30486"
+msgid "OK or Menu: pause, change the turn or remove  ·  Back: filters"
+msgstr ""
+
+msgctxt "#30487"
+msgid "Up and Down: show only some downloads  ·  Right: the list  ·  Back: close"
+msgstr ""
+
+msgctxt "#30488"
+msgid "No downloads here. Choose All on the left."
+msgstr ""
+
+msgctxt "#30489"
+msgid "Downloads at the same time"
+msgstr ""
+
+msgctxt "#30490"
+msgid "OK: order the list by priority, name, progress, size, date added, status or speed"
+msgstr ""
+
+msgctxt "#30491"
+msgid "OK: how many download at the same time. The others wait their turn."
+msgstr ""
+
+msgctxt "#30492"
+msgid "Up and Down: move the download  ·  OK: done  ·  Back: cancel"
+msgstr ""
+
+msgctxt "#30700"
+msgid "Order: {0}"
+msgstr ""
+
+msgctxt "#30701"
+msgid "Best first"
+msgstr ""
+
+msgctxt "#30702"
+msgid "Quality"
+msgstr ""
+
+msgctxt "#30703"
+msgid "Largest first"
+msgstr ""
+
+msgctxt "#30704"
+msgid "Most seeds first"
+msgstr ""
+
+msgctxt "#30705"
+msgid "Addon"
+msgstr ""
+
+msgctxt "#30706"
+msgid "Kind"
+msgstr ""
+
+msgctxt "#30707"
+msgid "Language"
+msgstr ""
+
+msgctxt "#30708"
+msgid "All sources"
+msgstr ""
+
+msgctxt "#30709"
+msgid "Not given"
+msgstr ""
+
+msgctxt "#30710"
+msgid "Not given"
+msgstr ""
+
+msgctxt "#30711"
+msgid "Portuguese (Brazil)"
+msgstr ""
+
+msgctxt "#30712"
+msgid "Portuguese (Portugal)"
+msgstr ""
+
+msgctxt "#30713"
+msgid "English"
+msgstr ""
+
+msgctxt "#30714"
+msgid "Spanish"
+msgstr ""
+
+msgctxt "#30715"
+msgid "French"
+msgstr ""
+
+msgctxt "#30716"
+msgid "Italian"
+msgstr ""
+
+msgctxt "#30717"
+msgid "German"
+msgstr ""
+
+msgctxt "#30718"
+msgid "Japanese"
+msgstr ""
+
+msgctxt "#30719"
+msgid "Korean"
+msgstr ""
+
+msgctxt "#30720"
+msgid "Chinese"
+msgstr ""
+
+msgctxt "#30721"
+msgid "Russian"
+msgstr ""
+
+msgctxt "#30722"
+msgid "Multi audio"
+msgstr ""
+
+msgctxt "#30723"
+msgid "Dual audio"
+msgstr ""
+
+msgctxt "#30724"
+msgid "Subtitled"
+msgstr ""
+
+msgctxt "#30725"
+msgid "{0} of {1} sources"
+msgstr ""
+
+msgctxt "#30726"
+msgid "Still waiting for {0}"
+msgstr ""
+
+msgctxt "#30727"
+msgid "Order of the sources"
+msgstr ""
+
+msgctxt "#30728"
+msgid "OK: download or play  ·  Left: filters  ·  Back: close"
+msgstr ""
+
+msgctxt "#30729"
+msgid "OK: turn the filter on or off  ·  Right: sources  ·  Back: close"
+msgstr ""
+
+msgctxt "#30730"
+msgid "OK: change the order  ·  Back: close"
+msgstr ""
+
+msgctxt "#30731"
+msgid "No source has all of these filters. Turn one off on the left, or choose All sources."
 msgstr ""

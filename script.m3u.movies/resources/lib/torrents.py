@@ -27,7 +27,9 @@ PORT = 61235
 # Seconds to wait for Torrest to answer after it starts, and to stop before it is killed.
 START_TIMEOUT = 15
 STOP_TIMEOUT = 10
-# libtorrent states, as Torrest reports them in "state".
+# States of Torrest in "state": queued by libtorrent, which starts only so many torrents at once, checking, getting the
+# metadata, and finished or seeding.
+QUEUED_STATE = 0
 CHECKING_STATES = {1, 7}
 METADATA_STATE = 2
 FINISHED_STATES = {4, 5}
@@ -469,6 +471,24 @@ class Engine:
                 self.request("PUT", "/torrents/%s/files/%s/%s" % (info_hash, item["id"], "download" if wanted else "stop"))
         return True
 
+    def update_settings(self, values):
+        """Change some settings, keeping the others as they are."""
+        current = self.request("GET", "/settings")
+        wanted = dict(current, **values)
+        if wanted != current:
+            self.request("PUT", "/settings", body=wanted)
+
+    def added(self, info_hash):
+        """When a download was added, as told by the file Torrest saved for it then: its .torrent file, or for a magnet
+        link, its .magnet file until the metadata arrives. 0 when there is none."""
+        for folder in (self.torrents_path, self.held_path):
+            for extension in (".torrent", ".magnet"):
+                try:
+                    return os.stat(os.path.join(folder, info_hash + extension)).st_mtime
+                except OSError:
+                    pass
+        return 0
+
     def torrents(self):
         """Torrents with their status, newest first as Torrest lists them."""
         return self.request("GET", "/torrents", {"status": "true"}) or []
@@ -493,10 +513,13 @@ class Engine:
 
 
 def state_of(status):
-    """A short state name for a torrent status: metadata, checking, paused, finished or downloading."""
+    """A short state name for a torrent status: metadata, checking, paused, finished, queued or downloading. A torrent
+    paused by Easy Movie to wait its turn is paused here too, see priority.py."""
     if status.get("paused"):
         return "paused"
     state = status.get("state")
+    if state == QUEUED_STATE and status.get("progress", 0) < 100:
+        return "queued"
     if not status.get("has_metadata") or state == METADATA_STATE:
         return "metadata"
     if state in CHECKING_STATES:

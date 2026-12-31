@@ -264,58 +264,159 @@ def catalog_details_screen():
         spaces=0)
 
 
+# The sources screen: places the mock of the screen also reads.
+SOURCES_LIST = (596, 244, 1252, 784)
+SOURCES_ROW = 112
+SOURCES_FILTERS = (50, 242, 500, 680)
+# The flags of a row: four places at the right of its detail line, filled from the right.
+FLAG_SLOTS = [(952 + 72 * slot, 60, 60, 40) for slot in range(4)]
+
+
 def sources_screen():
-    """Sources of a movie or an episode, in a panel that slides in from the right over the details."""
-    width = 820
-    left = 1920 - width
-    focus = has(100)
-    kind_icon = lambda color, condition=None: [
-        image(24, 31, 48, 48, "download.png", color, skin.both(condition, "String.IsEqual(ListItem.Property(kind),torrent)")),
-        image(24, 31, 48, 48, "play.png", color, skin.both(condition, "!String.IsEqual(ListItem.Property(kind),torrent)"))]
-    item = lambda name, detail, icon, condition=None, scroll=False: [
-        *kind_icon(icon, condition),
-        label(92, 12, 664, 44, "$INFO[ListItem.Label]", "font13", name, condition, scroll=scroll),
-        label(92, 58, 664, 36, "$INFO[ListItem.Label2]", "font12", detail, condition, scroll=scroll)]
-    sources = f"""<control type="list" id="100">
-  <left>{left + 20}</left>
-  <top>196</top>
-  <width>{width - 40}</width>
-  <height>798</height>
+    """The sources of a movie or an episode, over the whole screen: the poster, title and what the addons are doing at
+    the top, with the order of the sources on the right, the filters on the left, and the sources on the right, each
+    with its quality, kind, name, detail line and the flags of its languages. gui.py sets Window.Property(poster),
+    title, info, status, searching, order and message, and the properties of the rows."""
+    searching = "String.IsEqual(Window.Property(searching),true)"
+    filters_focus, list_focus, order_focus = has(300), has(500), has(202)
+    header = "String.IsEqual(ListItem.Property(kind),header)"
+    value = "!" + header
+    active = "String.IsEqual(ListItem.Property(active),true)"
+    flagged = "!String.IsEmpty(ListItem.Property(flag))"
+
+    def check(color, condition=None):
+        return image(16, 23, 22, 22, "check.png", color, skin.both(condition, value, active))
+
+    def filter_texts(name, count, condition=None, scroll=False):
+        """The name of a filter, after the flag of a language, and its count."""
+        return [label(106, 0, 270, 68, "$INFO[ListItem.Label]", "font13", name, skin.both(condition, value, flagged), scroll=scroll),
+                label(50, 0, 326, 68, "$INFO[ListItem.Label]", "font13", name, skin.both(condition, value, "!" + flagged),
+                      scroll=scroll),
+                label(380, 0, 96, 68, "$INFO[ListItem.Label2]", "font12", count, skin.both(condition, value), align="right")]
+
+    marks = [label(20, 14, 460, 54, "$INFO[ListItem.Label]", "font12", ACCENT, header),
+             image(50, 20, 42, 28, "$INFO[ListItem.Property(flag)]", None, skin.both(value, flagged)),
+             label(50, 20, 42, 28, "$INFO[ListItem.Property(code)]", "font10", TEXT, skin.both(value, flagged), align="center")]
+    filters = f"""<!-- Filters with their counts, under the name of each group. OK turns one on or off, and the arrows go past the
+     names of the groups, in gui.py. Right goes to the sources, in gui.py. -->
+<control type="list" id="300">
+  <left>{SOURCES_FILTERS[0]}</left>
+  <top>{SOURCES_FILTERS[1]}</top>
+  <width>{SOURCES_FILTERS[2]}</width>
+  <height>{SOURCES_FILTERS[3]}</height>
+  <onup>202</onup>
   <onleft>noop</onleft>
   <onright>noop</onright>
   <scrolltime>120</scrolltime>
-  <itemlayout height="114">
-{join(*item(TEXT, TEXT2, TEXT2), spaces=4)}
+  <itemlayout height="68">
+{join(*marks, check(ACCENT), *filter_texts(TEXT2, TEXT3, "!" + active), *filter_texts(TEXT, TEXT2, active), spaces=4)}
   </itemlayout>
-  <focusedlayout height="114">
-{join(panel(0, 2, width - 40, 108, FOCUS, focus), panel(0, 2, width - 40, 108, RAISED, "!" + focus),
-      *item(ON_FOCUS, ON_FOCUS2, ON_FOCUS, focus, True), *item(TEXT, TEXT2, TEXT2, "!" + focus), spaces=4)}
+  <focusedlayout height="68">
+{join(panel(0, 2, 500, 64, FOCUS, skin.both(filters_focus, value)), panel(0, 2, 500, 64, RAISED, skin.both("!" + filters_focus, value)),
+      *marks, check(ON_FOCUS, filters_focus), check(ACCENT, "!" + filters_focus),
+      *filter_texts(ON_FOCUS, ON_FOCUS2, filters_focus, True), *filter_texts(TEXT, TEXT2, "!" + filters_focus), spaces=4)}
   </focusedlayout>
 </control>"""
-    slide = f"""<animation effect="slide" start="{width},0" end="0,0" time="260" tween="cubic" easing="out">WindowOpen</animation>
-<animation effect="slide" start="0,0" end="{width},0" time="200" tween="cubic" easing="in">WindowClose</animation>"""
-    panel_group = f"""<control type="group">
-{skin.indent(slide, 2)}
-{join(image(left, 0, width, 1080, "white.png", SURFACE),
-      textbox(left + 40, 36, width - 80, 100, "$INFO[Window.Property(title)]", "font32_title", TEXT),
-      label(left + 40, 136, width - 80, 36, "$INFO[Window.Property(status)]", "font12", TEXT2),
-      image(left + 20, 184, width - 40, 2, "white.png", RAISED),
-      label(left + 60, 420, width - 120, 200, "", "font13", TEXT2, align="center", center=False, control_id=300, wrap=True),
-      sources,
-      label(left + 40, 1012, width - 80, 40, f"$ADDON[{ADDON_ID} 30311]", "font12", TEXT3), spaces=2)}
+    width = SOURCES_LIST[2]
+    torrent = "String.IsEqual(ListItem.Property(kind),torrent)"
+    quality = lambda name: "String.IsEqual(ListItem.Property(quality),%s)" % name
+
+    def badge(focused, condition=None):
+        """The quality: gold for 4K, blue for 1080p, light for 720p and dark for SD."""
+        styles = [("4K", STAR, SURFACE), ("1080p", ON_FOCUS if focused else ACCENT, FOCUS if focused else ON_FOCUS),
+                  ("720p", TEXT2, SURFACE), ("SD", RAISED2, TEXT2)]
+        drawn = []
+        for name, back, front in styles:
+            drawn += [panel(20, 34, 112, 44, back, skin.both(condition, quality(name))),
+                      label(20, 34, 112, 44, name, "font25_title", front, skin.both(condition, quality(name)), align="center")]
+        return drawn
+
+    def flags():
+        """The flags of the languages, with the code of a language that has no flag of its own over a plain one."""
+        drawn = []
+        for slot, (left, top, flag_width, flag_height) in enumerate(FLAG_SLOTS, 1):
+            shown = "!String.IsEmpty(ListItem.Property(flag%d))" % slot
+            drawn += [image(left, top, flag_width, flag_height, "$INFO[ListItem.Property(flag%d)]" % slot, None, shown),
+                      label(left, top, flag_width, flag_height, "$INFO[ListItem.Property(code%d)]" % slot, "font10", TEXT, shown,
+                            align="center")]
+        return drawn
+
+    def row(name, detail, icon, focused, condition=None):
+        return [*badge(focused, condition),
+                image(152, 32, 48, 48, "download.png", icon, skin.both(condition, torrent)),
+                image(152, 32, 48, 48, "play.png", icon, skin.both(condition, "!" + torrent)),
+                label(220, 8, width - 244, 50, "$INFO[ListItem.Label]", "font13", name, condition, scroll=focused),
+                label(220, 60, FLAG_SLOTS[0][0] - 236, 40, "$INFO[ListItem.Label2]", "font12", detail, condition)]
+
+    sources = f"""<!-- Sources. Up goes to the order, Left to the filters. -->
+<control type="list" id="500">
+  <left>{SOURCES_LIST[0]}</left>
+  <top>{SOURCES_LIST[1]}</top>
+  <width>{width}</width>
+  <height>{SOURCES_LIST[3]}</height>
+  <onup>202</onup>
+  <onleft>300</onleft>
+  <onright>noop</onright>
+  <pagecontrol>110</pagecontrol>
+  <scrolltime>120</scrolltime>
+  <itemlayout height="{SOURCES_ROW}">
+{join(*row(TEXT, TEXT2, TEXT2, False), *flags(), spaces=4)}
+  </itemlayout>
+  <focusedlayout height="{SOURCES_ROW}">
+{join(panel(0, 4, width, SOURCES_ROW - 8, FOCUS, list_focus), panel(0, 4, width, SOURCES_ROW - 8, RAISED, "!" + list_focus),
+      *row(ON_FOCUS, ON_FOCUS2, ON_FOCUS, True, list_focus), *row(TEXT, TEXT2, TEXT2, False, "!" + list_focus), *flags(), spaces=4)}
+  </focusedlayout>
 </control>"""
-    return join(
-        f"""<control type="image">
-  <left>0</left>
-  <top>0</top>
-  <width>1920</width>
-  <height>1080</height>
-  <texture colordiffuse="99000000">white.png</texture>
-  <animation effect="fade" start="0" end="100" time="200">WindowOpen</animation>
-  <animation effect="fade" start="100" end="0" time="200">WindowClose</animation>
-</control>""",
-        panel_group,
-        spaces=0)
+    order = f"""<!-- The order of the sources, which OK changes, in gui.py. -->
+<control type="button" id="202">
+  <left>1400</left>
+  <top>120</top>
+  <width>480</width>
+  <height>80</height>
+  <onup>noop</onup>
+  <ondown>500</ondown>
+  <onleft>noop</onleft>
+  <onright>noop</onright>
+  <font>font13</font>
+  <align>center</align>
+  <aligny>center</aligny>
+  <textcolor>{TEXT}</textcolor>
+  <focusedcolor>{ON_FOCUS}</focusedcolor>
+  <texturefocus border="16" colordiffuse="{FOCUS}">panel.png</texturefocus>
+  <texturenofocus border="16" colordiffuse="{RAISED}">panel.png</texturenofocus>
+  <label>$INFO[Window.Property(order)]</label>
+</control>"""
+    hint = lambda condition, string_id: label(68, 948, 472, 80, f"$ADDON[{ADDON_ID} {string_id}]", "font12", TEXT3, condition,
+                                               center=False, wrap=True)
+    no_rows = "Integer.IsEqual(Container(500).NumItems,0)"
+    fade = """<animation effect="fade" start="0" end="100" time="150">WindowOpen</animation>
+<animation effect="fade" start="100" end="0" time="150">WindowClose</animation>"""
+    return f"""<control type="group">
+{skin.indent(fade, 2)}
+{join(image(0, 0, 1920, 1080, "white.png", BG),
+      "<!-- The title: its poster, name, year or episode, and what the addons are doing -->",
+      panel(40, 24, 120, 180, RAISED),
+      image(40, 24, 120, 180, "$INFO[Window.Property(poster)]", keep=True, fallback="film.png"),
+      label(188, 24, 1160, 40, f"$ADDON[{ADDON_ID} 30300]", "font12", ACCENT),
+      label(188, 62, 1160, 64, "$INFO[Window.Property(title)]", "font36_title", TEXT),
+      label(188, 124, 1160, 40, "$INFO[Window.Property(info)]", "font13", TEXT2),
+      spinner(188, 172, 28, searching),
+      label(228, 166, 1120, 40, "$INFO[Window.Property(status)]", "font12", TEXT2, searching, scroll=True),
+      label(188, 166, 1160, 40, "$INFO[Window.Property(status)]", "font12", TEXT2, "!" + searching),
+      label(1360, 28, 520, 60, "$INFO[System.Time]", "font32_title", TEXT2, align="right"),
+      order,
+      panel(40, 232, 520, 808, SURFACE),
+      filters,
+      "<!-- What the keys do where the focus is -->",
+      hint(list_focus, 30728),
+      hint(filters_focus, 30729),
+      hint(order_focus, 30730),
+      panel(580, 232, 1300, 808, SURFACE),
+      spinner(1202, 470, 56, searching + " + " + no_rows),
+      label(620, 550, 1220, 300, "$INFO[Window.Property(message)]", "font13", TEXT2, align="center", center=False, wrap=True),
+      sources,
+      scrollbar(110, SOURCES_LIST[0] + width + 12, SOURCES_LIST[1] + 4, SOURCES_LIST[3] - 8, 500), spaces=2)}
+</control>"""
 
 
 def player_screen():
@@ -510,10 +611,10 @@ def player_screen():
         spaces=0)
 
 
-def progress_bar(top, background, condition=None, width=1288):
+def progress_bar(top, background, condition=None, width=1288, left=24):
     """Progress of a download, from ListItem.Property(progress), drawn over a background track."""
     return f"""<control type="progress">
-  <left>24</left>
+  <left>{left}</left>
   <top>{top}</top>
   <width>{width}</width>
   <height>8</height>
@@ -524,49 +625,149 @@ def progress_bar(top, background, condition=None, width=1288):
 
 
 def downloads_screen():
-    focus = has(100)
+    """Downloads: Add magnet link, Add .torrent file, Change folder and Clear list at the top, with the folder and its
+    free space on their right and how many download below them. On the left, the filters with their counts, the order of
+    the list and how many download at the same time, and on the right the downloads, with a header that marks the
+    column the list is ordered by. gui.py sets Window.Property(folder), free, summary, sort, order, at_once, moving and
+    message, and each row its position in the queue, kind, status, size, speed, left, progress, percent and moving."""
+    focus = has(500)
+    moving = "String.IsEqual(Window.Property(moving),true)"
+    row_moving = "String.IsEqual(ListItem.Property(moving),true)"
+    finished = "String.IsEqual(ListItem.Property(group),finished)"
+    no_poster = "String.IsEmpty(ListItem.Art(poster))"
     # The list leaves room on its right for the scroll bar.
-    width = 1336
-    item = lambda name, detail, track, condition=None, scroll=False: [
-        label(24, 8, width - 260, 44, "$INFO[ListItem.Label]", "font13", name, condition, scroll=scroll),
-        label(width - 224, 8, 200, 44, "$INFO[ListItem.Property(percent)]", "font13", name, condition, align="right"),
-        progress_bar(58, track, condition, width - 48),
-        label(24, 70, width - 48, 34, "$INFO[ListItem.Label2]", "font12", detail, condition)]
-    downloads = f"""<control type="list" id="100">
-  <left>290</left>
-  <top>350</top>
+    left, width = 596, 1248
+    # The columns of the second line of a row, and of the header: left, width and the order they mark.
+    columns = [(width - 700, 230, "size"), (width - 460, 170, "speed"), (width - 280, 160, None), (width - 110, 86, "progress")]
+    values = ["size", "speed", "left", "percent"]
+
+    def item(name, detail, track, focused, condition=None):
+        status = lambda color, when: label(144, 52, 404, 36, "$INFO[ListItem.Property(status)]", "font12", color,
+                                           skin.both(condition, when), scroll=focused)
+        return [label(4, 2, 52, 112, "$INFO[ListItem.Property(position)]", "font13", detail, condition, align="center"),
+                panel(64, 12, 64, 96, RAISED2 if focused else SURFACE, condition),
+                image(76, 40, 40, 40, "download.png", detail, skin.both(condition, no_poster)),
+                image(64, 12, 64, 96, "$INFO[ListItem.Art(poster)]", None, skin.both(condition, "!" + no_poster), keep=True),
+                label(144, 8, width - 400, 44, "$INFO[ListItem.Label]", "font13", name, condition, scroll=focused),
+                label(width - 250, 8, 226, 44, "$INFO[ListItem.Property(kind)]", "font12", detail, condition, align="right"),
+                status(detail, "!" + finished if not focused else None),
+                *([] if focused else [status(GREEN, finished)]),
+                *[label(column, 52, column_width, 36, f"$INFO[ListItem.Property({value})]", "font12", detail, condition,
+                        align="right") for (column, column_width, _), value in zip(columns, values)],
+                progress_bar(98, track, condition, width - 168, 144)]
+
+    # The download that moves in the queue has a yellow frame.
+    downloads = f"""<!-- Downloads. Up on the first row goes to the buttons, Left to the filters, and Menu or OK opens the menu
+     of a download, all in gui.py. While a download moves, Up and Down move it. -->
+<control type="list" id="500">
+  <left>{left}</left>
+  <top>304</top>
   <width>{width}</width>
-  <height>600</height>
-  <onup>201</onup>
+  <height>720</height>
+  <onup>noop</onup>
   <onleft>noop</onleft>
   <onright>noop</onright>
-  <pagecontrol>110</pagecontrol>
+  <pagecontrol>510</pagecontrol>
   <scrolltime>120</scrolltime>
   <itemlayout height="120">
-{join(panel(0, 2, width, 112, RAISED), *item(TEXT, TEXT2, SURFACE), spaces=4)}
+{join(panel(0, 2, width, 112, RAISED), *item(TEXT, TEXT2, SURFACE, False), spaces=4)}
   </itemlayout>
   <focusedlayout height="120">
-{join(panel(0, 2, width, 112, FOCUS, focus), panel(0, 2, width, 112, RAISED, "!" + focus),
-      *item(ON_FOCUS, ON_FOCUS2, TEXT2, focus, True), *item(TEXT, TEXT2, SURFACE, "!" + focus), spaces=4)}
+{join(panel(0, 2, width, 112, STAR, skin.both(focus, row_moving)), panel(4, 6, width - 8, 104, FOCUS, skin.both(focus, row_moving)),
+      panel(0, 2, width, 112, FOCUS, skin.both(focus, "!" + row_moving)), panel(0, 2, width, 112, RAISED, "!" + focus),
+      *item(ON_FOCUS, ON_FOCUS2, TEXT2, True, focus), *item(TEXT, TEXT2, SURFACE, False, "!" + focus), spaces=4)}
   </focusedlayout>
 </control>"""
+    filters_focus = has(300)
+    filter_name = lambda color, condition=None, scroll=False: skin.group_name(color, condition, scroll)
+    filters = f"""<!-- Filters of the downloads, with their counts. Right goes to the downloads, in gui.py. -->
+<control type="list" id="300">
+  <left>50</left>
+  <top>266</top>
+  <width>500</width>
+  <height>408</height>
+  <onup>201</onup>
+  <ondown>310</ondown>
+  <onleft>noop</onleft>
+  <onright>noop</onright>
+  <scrolltime>120</scrolltime>
+  <itemlayout height="68">
+{join(filter_name(TEXT2), skin.group_count(TEXT3), spaces=4)}
+  </itemlayout>
+  <focusedlayout height="68">
+{join(panel(0, 2, 500, 64, FOCUS, filters_focus), panel(0, 2, 500, 64, RAISED, "!" + filters_focus),
+      image(10, 20, 5, 28, "white.png", ACCENT, "!" + filters_focus),
+      filter_name(ON_FOCUS, filters_focus, True), filter_name(TEXT, "!" + filters_focus),
+      skin.group_count(ON_FOCUS2, filters_focus), skin.group_count(TEXT2, "!" + filters_focus), spaces=4)}
+  </focusedlayout>
+</control>"""
+
+    def setting(control_id, top, onup, ondown, string_id, prop):
+        """A button of the column with its name on the left and its value on the right. OK changes it, in gui.py."""
+        focused = has(control_id)
+        return [f"""<control type="button" id="{control_id}">
+  <left>50</left>
+  <top>{top}</top>
+  <width>500</width>
+  <height>64</height>
+  <onup>{onup}</onup>
+  <ondown>{ondown}</ondown>
+  <onleft>noop</onleft>
+  <onright>noop</onright>
+  <texturefocus border="16" colordiffuse="{FOCUS}">panel.png</texturefocus>
+  <texturenofocus border="16" colordiffuse="{RAISED}">panel.png</texturenofocus>
+  <label></label>
+</control>""",
+                label(78, top, 260, 64, f"$ADDON[{ADDON_ID} {string_id}]", "font13", ON_FOCUS, focused),
+                label(78, top, 260, 64, f"$ADDON[{ADDON_ID} {string_id}]", "font13", TEXT, "!" + focused),
+                label(330, top, 196, 64, f"$INFO[Window.Property({prop})]", "font12", ON_FOCUS2, focused, align="right"),
+                label(330, top, 196, 64, f"$INFO[Window.Property({prop})]", "font12", ACCENT, "!" + focused, align="right")]
+
+    def heading(column, column_width, string, sort, align="right"):
+        """A heading of a column, in the color of the accent while the list is ordered by it."""
+        marked = f"String.IsEqual(Window.Property(sort),{sort})" if sort else None
+        texts = [label(left + column, 264, column_width, 36, string, "font12", TEXT3, "!" + marked if marked else None, align)]
+        return texts + ([label(left + column, 264, column_width, 36, string, "font12", ACCENT, marked, align)] if marked else [])
+
+    hint = lambda condition, string_id: label(68, 872, 472, 150, f"$ADDON[{ADDON_ID} {string_id}]", "font12", TEXT3, condition,
+                                               center=False, wrap=True)
     button = lambda control_id, left, width, onleft, onright, string_id: details_button(
-        control_id, left, onleft, onright, string_id, FOCUS, ON_FOCUS, top=250, width=width, ondown="100")
+        control_id, left, onleft, onright, string_id, FOCUS, ON_FOCUS, top=110, width=width, height=88)
     return join(
-        image(0, 0, 1920, 1080, "white.png", "D9000000"),
-        panel(250, 80, 1420, 920, SURFACE),
-        image(290, 116, 56, 56, "download.png", ACCENT),
-        label(368, 114, 900, 60, f"$ADDON[{ADDON_ID} 30160]", "font32_title", TEXT),
-        label(1100, 114, 550, 60, "$INFO[Window.Property(summary)]", "font12", TEXT2, align="right"),
-        label(290, 190, 1360, 40, "$INFO[Window.Property(folder)]", "font12", TEXT2),
-        button(201, 290, 320, 204, 202, 30161),
-        button(202, 622, 330, 201, 203, 30162),
-        button(203, 964, 260, 202, 205, 30163),
-        button(205, 1236, 240, 203, 204, 30375),
-        button(204, 1488, 162, 205, 201, 30063),
-        label(330, 440, 1280, 200, "", "font13", TEXT2, align="center", center=False, control_id=300, wrap=True),
+        image(0, 0, 1920, 1080, "white.png", BG),
+        image(56, 30, 56, 56, "download.png", ACCENT),
+        label(128, 28, 900, 60, f"$ADDON[{ADDON_ID} 30160]", "font32_title", TEXT),
+        label(1360, 28, 500, 60, "$INFO[System.Time]", "font32_title", TEXT2, align="right"),
+        "<!-- Down from the buttons goes to the downloads, or to the filters without them, in gui.py. -->",
+        button(201, 40, 340, "noop", 202, 30161),
+        button(202, 392, 340, 201, 203, 30162),
+        button(203, 744, 300, 202, 205, 30163),
+        button(205, 1056, 260, 203, "noop", 30375),
+        label(1336, 112, 544, 42, "$INFO[Window.Property(folder)]", "font12", TEXT2, align="right"),
+        label(1336, 156, 544, 40, "$INFO[Window.Property(free)]", "font12", TEXT3, align="right"),
+        "<!-- How many download, how many wait their turn, and how fast -->",
+        label(44, 206, 1836, 44, "$INFO[Window.Property(summary)]", "font12", TEXT2),
+        panel(40, 256, 520, 784, SURFACE),
+        filters,
+        image(64, 690, 472, 2, "white.png", RAISED),
+        "<!-- The order of the list, and how many download at the same time -->",
+        *setting(310, 706, 300, 311, 30467, "order"),
+        *setting(311, 782, 310, "noop", 30475, "at_once"),
+        "<!-- What the keys do where the focus is -->",
+        hint(skin.both(focus, "!" + moving), 30486),
+        hint(skin.both(focus, moving), 30492),
+        hint(filters_focus, 30487),
+        hint(has(310), 30490),
+        hint(has(311), 30491),
+        panel(580, 256, 1300, 784, SURFACE),
+        "<!-- The headings of the columns. The one the list is ordered by is in the color of the accent. -->",
+        *heading(4, 52, "#", "priority", "center"),
+        *heading(144, 400, f"$ADDON[{ADDON_ID} 30469]", "name", None),
+        *[part for (column, column_width, sort), string_id in zip(columns, (30471, 30474, 30477, None))
+          for part in heading(column, column_width, f"$ADDON[{ADDON_ID} {string_id}]" if string_id else "%", sort)],
+        label(620, 480, 1220, 300, "$INFO[Window.Property(message)]", "font13", TEXT2, align="center", center=False, wrap=True),
         downloads,
-        scrollbar(110, 290 + width + 16, 352, 596, 100),
+        scrollbar(510, left + width + 12, 306, 716, 500),
         spaces=0)
 
 
@@ -779,9 +980,11 @@ def main():
                                                series_screen(), always=True),
         "script-m3u-movies-catalog-details.xml": window("Modal details of a title of a catalog, with seasons and episodes for a series.", 202,
                                                         catalog_details_screen(), always=True),
-        "script-m3u-movies-sources.xml": window("Modal sources of a catalog title, sliding in from the right.", 100, sources_screen(), always=True),
+        "script-m3u-movies-sources.xml": window("Modal sources of a movie or an episode over the whole screen, opened from its details: the "
+                                                "filters, the order and the sources.", 202, sources_screen(), always=True),
         "script-m3u-movies-player.xml": window("Modal playback controls over the video of a movie or an episode.", 203, player_screen()),
-        "script-m3u-movies-downloads.xml": window("Modal torrent downloads opened from the download icon.", 201, downloads_screen(), always=True),
+        "script-m3u-movies-downloads.xml": window("Downloads screen opened from the download icon of the toolbar: the buttons, the filters and the order on the left, and the downloads.",
+                                                  201, downloads_screen()),
         "script-m3u-movies-manager.xml": skin.manager("Modal list manager opened from the gear icon.", "gear.png", 30060, "film.png",
             [skin.button(201, 290, 256, 203, 204, 30000), skin.button(204, 561, 256, 201, 205, 30093),
              skin.button(205, 832, 256, 204, 202, 30001), skin.button(202, 1103, 256, 205, 203, 30062),

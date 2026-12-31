@@ -31,6 +31,8 @@ TIMEOUT = 90
 # A download whose server does not answer, or whose connection drops, tries again from where it stopped after these
 # pauses, and fails when the last one did not help either.
 RETRY_SECONDS = (30, 60, 120, 240, 480)
+# What Runner.chosen gives before the order of the downloads is followed: any job may download, the oldest first.
+ANY = "*"
 VIDEO_EXTENSIONS = (".mkv", ".mp4", ".m4v", ".avi", ".mov", ".webm", ".ts", ".wmv", ".mpg", ".mpeg")
 TYPES = {"video/mp4": ".mp4", "video/x-matroska": ".mkv", "video/webm": ".webm", "video/x-msvideo": ".avi",
          "video/quicktime": ".mov", "video/mp2t": ".ts"}
@@ -133,11 +135,17 @@ def jobs(jobs_folder):
 
 
 class Runner:
-    """Downloads the queued jobs one at a time. step() runs one pass; the service calls it in a loop."""
+    """Downloads the queued jobs one at a time. step() runs one pass; the service calls it in a loop.
 
-    def __init__(self, jobs_folder, should_stop):
+    chosen gives the id of the job whose turn it is in the order of the downloads, None when no direct link may
+    download now, or ANY, see priority.Queue. A download whose turn passes to another one stops and waits, and goes on
+    from where it stopped when its turn comes again, unless its server cannot go on from there: it then ends first,
+    since stopping it would lose what was downloaded."""
+
+    def __init__(self, jobs_folder, should_stop, chosen=None):
         self.jobs_folder = jobs_folder
         self.should_stop = should_stop
+        self.chosen = chosen or (lambda: ANY)
 
     def folder(self, job_id):
         return os.path.join(self.jobs_folder, job_id)
@@ -209,13 +217,17 @@ class Runner:
             self.set_status(job_id, state="failed", rate=0, error=str(error), tries=0, retry_at=0, **values)
 
     def step(self):
-        """Handle the requests, then download the oldest queued job, if any. Returns True when one was downloaded. A job
-        whose folder is on a drive that is gone waits for it, so it does not download into the memory of the device,
-        and one that failed a moment ago waits for its next try while the others download."""
+        """Handle the requests, then download the queued job whose turn it is, if any, or the oldest one before the
+        order is followed. Returns True when one was downloaded. A job whose folder is on a drive that is gone waits for
+        it, so it does not download into the memory of the device, and one that failed a moment ago waits for its next
+        try while the others download."""
         self.handle_requests()
         now = time.time()
         waiting = [job for job in reversed(jobs(self.jobs_folder)) if job["state"] in ("queued", "downloading")
                    and job["retry_at"] <= now and drives.mounted(job["path"])]
+        chosen = self.chosen()
+        if chosen != ANY:
+            waiting = [job for job in waiting if job["id"] == chosen]
         if not waiting:
             return False
         self.download(waiting[0])
@@ -250,6 +262,8 @@ class Runner:
                 done = 0
             length = int(response.headers.get("Content-Length") or 0)
             total = done + length if length else 0
+            # Whether the server can go on from where a download stopped, so it can wait its turn.
+            resumable = response.status == 206 or "bytes" in (response.headers.get("Accept-Ranges") or "").lower()
             self.set_status(job["id"], state="downloading", done=done, total=total, error="")
             last, window_bytes, window_start = time.time(), 0, time.time()
             try:
@@ -274,6 +288,10 @@ class Runner:
                                 return
                             # The requests for the other downloads, as removing a finished one, apply at once too.
                             self.handle_requests(busy=job["id"])
+                            if resumable and self.chosen() not in (ANY, job["id"]):
+                                # Another download comes first now. This one waits its turn, and goes on from here.
+                                self.set_status(job["id"], state="queued", done=done, rate=0)
+                                return
                             if self.should_stop():
                                 # Kodi quits: the part file stays, and the download continues next time.
                                 self.set_status(job["id"], state="queued", rate=0)

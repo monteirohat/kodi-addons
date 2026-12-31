@@ -111,6 +111,16 @@
           <default>true</default>
           <control type="toggle" />
         </setting>
+        <setting id="downloads_at_once" type="integer" label="30489">
+          <level>0</level>
+          <default>2</default>
+          <constraints>
+            <minimum>1</minimum>
+            <step>1</step>
+            <maximum>5</maximum>
+          </constraints>
+          <control type="spinner" format="integer" />
+        </setting>
       </group>
     </category>
   </section>

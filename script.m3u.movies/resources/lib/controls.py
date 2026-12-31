@@ -21,6 +21,8 @@ from resources.lib import cinemeta, subtitles
 
 ADDON = xbmcaddon.Addon()
 PATH = ADDON.getAddonInfo("path")
+# The controls are a dialog, kept open while a video of Easy Movie plays: Kodi opens no window meanwhile.
+XML = "script-m3u-movies-player.xml"
 # Subtitles downloaded from OpenSubtitles, for the movie playing.
 SUBTITLES_FOLDER = os.path.join(xbmcvfs.translatePath(ADDON.getAddonInfo("profile")), "subtitles")
 # Online subtitles listed in the subtitles panel.
@@ -723,7 +725,7 @@ def open_controls(player, title, detail="", online=None, following=None, on_next
     """Show the controls over the video that just started. Returns the window, to close with shutdown. following is
     the (season, number) of the next episode, which on_next plays, offered near the end of an episode. The video plays
     at speed, and on_speed is told of the speeds chosen."""
-    window = PlayerControls("script-m3u-movies-player.xml", PATH, "default", "1080i", player=player, title=title, detail=detail,
+    window = PlayerControls(XML, PATH, "default", "1080i", player=player, title=title, detail=detail,
                             online=online, following=following, on_next=on_next, speed=speed, on_speed=on_speed)
     threading.Thread(target=window.doModal, daemon=True).start()
     return window

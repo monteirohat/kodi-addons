@@ -2,21 +2,23 @@
 
 from concurrent.futures import ThreadPoolExecutor
 import functools
+import hashlib
 import itertools
+import json
 import os
 import posixpath
 import re
 import threading
 import time
 import uuid
-from urllib.parse import quote, urlencode, urlsplit
+from urllib.parse import quote, unquote, urlencode, urlsplit
 
 import xbmc
 import xbmcgui
 import xbmcvfs
 
 from resources.lib import (cinemeta, community, controls, direct, downloads, drives, folders, github, m3u, movies_menu,
-                           phonelink, probe, search, series, storage, stremio, torrents)
+                           phonelink, priority, probe, search, series, sourcelist, storage, stremio, torrents)
 from resources.lib.downloads import (DIRECT_JOBS, LOW_SPACE, PICKS_FILE, adopted_pick, engine, engine_settings, free_space,
                                      picked_label, size_bytes)
 from resources.lib.watcher import Watcher
@@ -40,7 +42,26 @@ GROUP_TITLE, GROUP_COUNT, CHANNELS_EMPTY = 401, 402, 403
 MANAGER_LISTS, MANAGER_EMPTY = 100, 300
 MANAGER_ADD, MANAGER_SETTINGS, MANAGER_CLOSE, MANAGER_GITHUB, MANAGER_REMOVED = 201, 202, 203, 204, 205
 CATALOG_WATCH, CATALOG_MY_LIST, CATALOG_SOURCES = 201, 202, 203
-SOURCES_LIST, SOURCES_EMPTY = 100, 300
+SOURCES_ORDER, SOURCES_FILTERS, SOURCES_LIST = 202, 300, 500
+# The order of the sources chosen last.
+SOURCES_FILE = os.path.join(storage.PROFILE, "sources.json")
+# Seconds after which the addons that have not answered are named as late. They can still answer until their request
+# times out.
+SOURCES_LATE = 8
+# Seconds the sources wait to show what arrived, so the answers of addons that come together show at once, and seconds
+# they wait after the last key in the list, so the list does not change while the user moves in it.
+SOURCES_PAINT, SOURCES_KEYS = 0.25, 1.0
+# Rows of the list on the screen, and the flags of a row.
+SOURCES_ROWS, SOURCES_FLAGS = 7, 4
+ORDER_NAMES = {"best": 30701, "quality": 30702, "size": 30703, "seeds": 30704, "addon": 30705}
+SOURCE_GROUPS = {"quality": 30702, "kind": 30706, "language": 30707, "addon": 30705}
+LANGUAGE_NAMES = {"PT-BR": 30711, "PT": 30712, "EN": 30713, "ES": 30714, "FR": 30715, "IT": 30716, "DE": 30717,
+                  "JA": 30718, "KO": 30719, "ZH": 30720, "RU": 30721, "MULTI": 30722, "DUAL": 30723, "SUBS": 30724}
+# The flag of each language, drawn by tools/generate_easy_movie_flags.py. Other languages show their code over
+# flag-other.png.
+FLAGS = {"PT-BR": "flag-br.png", "PT": "flag-pt.png", "EN": "flag-gb.png", "ES": "flag-es.png", "FR": "flag-fr.png",
+         "IT": "flag-it.png", "DE": "flag-de.png", "JA": "flag-jp.png", "KO": "flag-kr.png", "ZH": "flag-cn.png",
+         "RU": "flag-ru.png", "MULTI": "flag-multi.png", "DUAL": "flag-dual.png", "SUBS": "flag-subs.png"}
 ADDONS_LIST, ADDONS_ADD, ADDONS_DISCOVER, ADDONS_CLOSE = 100, 201, 202, 203
 DISCOVER_LIST, DISCOVER_EMPTY, DISCOVER_SEARCH, DISCOVER_SHOW, DISCOVER_CLOSE = 100, 300, 201, 202, 203
 PHONE_CANCEL = 201
@@ -59,16 +80,42 @@ RESOURCE_NAMES = {"catalog": 30284, "meta": 30287, "stream": 30285, "subtitles":
 TYPE_NAMES = {"movie": 30201, "series": 30117, "channel": 30288, "tv": 30409}
 # The catalog loads its next page when the selection gets this close to the last poster.
 LOAD_MORE_BEFORE = 12
-DOWNLOADS_LIST, DOWNLOADS_EMPTY = 100, 300
-DOWNLOADS_MAGNET, DOWNLOADS_FILE, DOWNLOADS_FOLDER, DOWNLOADS_CLOSE, DOWNLOADS_CLEAR = 201, 202, 203, 204, 205
+DOWNLOADS_LIST, DOWNLOADS_FILTERS, DOWNLOADS_ORDER, DOWNLOADS_AT_ONCE = 500, 300, 310, 311
+DOWNLOADS_MAGNET, DOWNLOADS_FILE, DOWNLOADS_FOLDER, DOWNLOADS_CLEAR = 201, 202, 203, 205
+DOWNLOADS_BUTTONS = (DOWNLOADS_MAGNET, DOWNLOADS_FILE, DOWNLOADS_FOLDER, DOWNLOADS_CLEAR)
 # Seconds between updates of the download list.
 DOWNLOADS_REFRESH = 2
+# The orders of the list of Downloads and their names. Priority, the order in which they download, comes first.
+DOWNLOAD_ORDERS = [("priority", 30468), ("name", 30469), ("progress", 30470), ("size", 30471), ("added", 30472),
+                   ("status", 30473), ("speed", 30474)]
+# The filters of the list of Downloads and their names.
+DOWNLOAD_FILTERS = [("all", 30461), ("active", 30183), ("queued", 30351), ("paused", 30464), ("finished", 30465),
+                    ("waiting", 30466)]
+# The filters in the order by status: what downloads first.
+GROUP_RANK = {"active": 0, "queued": 1, "paused": 2, "waiting": 3, "finished": 4}
+# The order of the list of Downloads, kept when Easy Movie closes.
+DOWNLOADS_VIEW_FILE = os.path.join(storage.PROFILE, "downloads.json")
 # Above this many lists, a repository search first asks for a filter such as a country code.
 FILTER_ABOVE = 30
 # Delay before the catalog follows the highlighted group, so fast scrolling stays smooth.
 FOLLOW_DELAY = 0.3
 # Cinemeta lookups made at the same time for the videos of folders.
 LOOKUP_WORKERS = 4
+# The screens Easy Movie opens when asked, as by the AI assistant: the argument of RunScript, see screen_request.
+SCREEN_NAMES = ("home", "series", "downloads", "search", "details", "sources")
+# The message of NotifyAll that tells Easy Movie, while it is open, to do what it was asked, see ScreenMonitor.
+OPEN_MESSAGE = "open"
+# A screen asked for that waited longer than this, as behind a dialog of Kodi left open, is not opened.
+REQUEST_SECONDS = 30
+# Seconds a screen asked for waits for the dialogs over the main window to close, and for the main window to show.
+FORWARD_SECONDS = 3
+# Seconds Easy Movie, starting, waits for a dialog over the screen to close, as Kodi opens no window while one is open.
+OPEN_SECONDS = 30
+# An Easy Movie whose main window has not shown this long after it asked Kodi for it never will, see show_again.
+STUCK_SECONDS = 10
+# The main window, and the ids Kodi gives the windows of scripts, where a second start looks for it, see stuck_windows.
+MAIN_XML = "script-m3u-movies-main.xml"
+PYTHON_WINDOWS = range(13000, 13100)
 
 # Toolbar above the groups: icon, label and the MainWindow method it runs. Add new tools here.
 TOOLS = [
@@ -149,6 +196,12 @@ def add_list():
 def item_id(item):
     """Identity of a catalog item for favorites: the stream of a movie or the key of a series."""
     return "series:" + item["key"] if item.get("series") else item["channel"]["id"]
+
+
+def short_id(prefix, key):
+    """The id the AI assistant knows an entry ("v") or a series ("s") of the lists by, as their own ids are the
+    addresses of their streams. See assistant.py and MainWindow.library_item."""
+    return prefix + hashlib.sha1(key.encode("utf-8")).hexdigest()[:12]
 
 
 def is_title(item):
@@ -396,7 +449,7 @@ class MainWindow(xbmcgui.WindowXML):
     The first groups hold the movies and series of the lists and folders. After them come the catalogs of Cinemeta
     and of the addons, which load page by page, and the genres of Cinemeta, with movies and series together. Favorites
     holds both: entries of the lists and titles of the catalog. Titles of the catalog that are also in the lists can be
-    played from their details. Search opens a screen of its own, see SearchWindow.
+    played from their details. Search and Downloads open screens of their own, see SearchWindow and DownloadsWindow.
     """
 
     def __init__(self, *args, **kwargs):
@@ -421,10 +474,16 @@ class MainWindow(xbmcgui.WindowXML):
         self.request = 0
         self.grid_position = -1
         self.start_group = None
+        # The screen to open over the main window once it shows, see run.
+        self.start_screen = None
         self.movies, self.shows, self.catalog, self.progress = [], [], [], {}
-        # The search screen as it was left, see searches.
+        # The search screen and the Downloads screen as they were left, see searches and downloads_screen.
         self.search_state = None
+        self.downloads_state = None
         self.watcher = Watcher(self.on_failure, self.on_progress, self.following)
+        # Made on the thread of the windows, which runs what it is told, see ScreenMonitor.
+        self.screen_monitor = ScreenMonitor()
+        self.screen_monitor.follow = self.follow_request
 
     def onInit(self):
         self.window_id = xbmcgui.getCurrentWindowId()
@@ -444,6 +503,14 @@ class MainWindow(xbmcgui.WindowXML):
         self.toolbar.addItems(tools)
         self.reload()
         self.setFocusId(GROUPS)
+        # The screen Easy Movie was started on, or asked for while it opened, opens over the main window from its loop,
+        # once this returns. One asked for later is newer: STACK.wanted, taken before the window showed, see
+        # follow_request, and the one still waiting in the property.
+        if STACK.wanted is None:
+            STACK.wanted = self.start_screen
+        self.start_screen = None
+        if STACK.wanted is not None or xbmcgui.Window(10000).getProperty(movies_menu.OPEN_PROPERTY):
+            wake()
 
     # Data
 
@@ -960,7 +1027,7 @@ class MainWindow(xbmcgui.WindowXML):
         else:
             details = MovieDetails("script-m3u-movies-details.xml", PATH, "default", "1080i")
         details.window, details.entry, details.choice, details.episode, details.start = self, entry, None, None, 0
-        details.doModal()
+        modal(details)
         choice, episode, start, source = details.choice, details.episode, details.start, getattr(details, "source", None)
         del details
         if choice == "play":
@@ -975,7 +1042,7 @@ class MainWindow(xbmcgui.WindowXML):
         details = CatalogDetails("script-m3u-movies-catalog-details.xml", PATH, "default", "1080i")
         details.catalog, details.kind, details.item = self, item["kind"], item
         details.entry, details.choice = self.library_entry(item["kind"], item), None
-        details.doModal()
+        modal(details)
         choice, entry, source = details.choice, details.entry, details.source
         del details
         if choice == "watch":
@@ -1234,11 +1301,20 @@ class MainWindow(xbmcgui.WindowXML):
 
     # Tools
 
+    def downloads_screen(self):
+        """The Downloads screen as it was left, kept while Easy Movie is open."""
+        if self.downloads_state is None:
+            self.downloads_state = DownloadsState()
+        return self.downloads_state
+
     def open_downloads(self):
-        downloads = DownloadsWindow("script-m3u-movies-downloads.xml", PATH, "default", "1080i")
-        downloads.doModal()
-        del downloads
-        # Finished downloads may be in a video folder.
+        """Open the Downloads screen as it was left. The lists are read again after it, as finished downloads may be in
+        a video folder, and the groups and posters stay where they were."""
+        window = DownloadsWindow("script-m3u-movies-downloads.xml", PATH, "default", "1080i")
+        window.main = self
+        modal(window)
+        del window
+        on_top(self.window_id)
         self.reload()
 
     def library_entry(self, kind, meta):
@@ -1305,7 +1381,7 @@ class MainWindow(xbmcgui.WindowXML):
         manager = ListManager("script-m3u-movies-manager.xml", PATH, "default", "1080i")
         manager.on_change = self.reload
         manager.show_removed = self.show_removed
-        manager.doModal()
+        modal(manager)
         del manager
 
     def searches(self):
@@ -1318,7 +1394,7 @@ class MainWindow(xbmcgui.WindowXML):
         """Open the search screen as it was left. The groups and posters stay as they are."""
         window = SearchWindow("script-m3u-movies-search.xml", PATH, "default", "1080i")
         window.main = self
-        window.doModal()
+        modal(window)
         del window
         on_top(self.window_id)
 
@@ -1380,7 +1456,7 @@ class MainWindow(xbmcgui.WindowXML):
 
     def open_addons(self):
         addons = AddonsWindow("script-m3u-movies-addons.xml", PATH, "default", "1080i")
-        addons.doModal()
+        modal(addons)
         changed = addons.changed
         del addons
         if changed:
@@ -1393,18 +1469,21 @@ class MainWindow(xbmcgui.WindowXML):
         return [(addon["manifest"]["name"], stremio.base_url(addon["url"])) for addon in storage.get_addons()
                 if stremio.supports(addon["manifest"], "stream", kind, item_id)]
 
-    def open_sources(self, title, kind, item_id, poster, origin=None):
-        """Show the sources of a movie or an episode. Returns the direct link chosen to play, or None."""
+    def open_sources(self, title, kind, item_id, poster, origin=None, name=None, info=""):
+        """Show the sources of a movie or an episode over its details. title names what a direct link plays or
+        downloads, and name and info show at the top of the screen, see sources_info. Returns the direct link chosen
+        to play, or None."""
         addons = self.stream_addons(kind, item_id)
         if not addons:
             xbmcgui.Dialog().ok(TITLE, text(30310))
             return None
-        panel = SourcesPanel("script-m3u-movies-sources.xml", PATH, "default", "1080i")
-        panel.catalog, panel.title, panel.kind, panel.item_id, panel.addons = self, title, kind, item_id, addons
-        panel.poster, panel.choice, panel.origin = poster, None, origin
-        panel.doModal()
-        choice = panel.choice
-        del panel
+        window = SourcesWindow("script-m3u-movies-sources.xml", PATH, "default", "1080i")
+        window.catalog, window.title, window.kind, window.item_id, window.addons = self, title, kind, item_id, addons
+        window.poster, window.choice, window.origin = poster, None, origin
+        window.name, window.info = name or title, info
+        modal(window)
+        choice = window.choice
+        del window
         return choice
 
     def download(self, source, origin=None):
@@ -1440,6 +1519,156 @@ class MainWindow(xbmcgui.WindowXML):
 
     def play(self, source):
         play_source(source, self.watcher)
+
+    # Screens asked for, as by the AI assistant
+
+    def follow_request(self):
+        """Do what Easy Movie was asked while open, see run: close what is over the main window, the top first, then
+        open the screen asked for over it, so that Back from that screen returns here. It runs on the thread of the
+        windows, when ScreenMonitor wakes it, from the loop of the window on top. Each window that closes wakes it
+        again, see modal, so the next step runs from the loop of the window below, and the screen opens from the loop
+        of the main window. A newer request replaces one that waits."""
+        asked = take_request()
+        if asked:
+            STACK.wanted = asked
+        if STACK.wanted is None or not self.loaded:
+            return
+        if STACK.opened:
+            top = STACK.opened[-1]
+            if top[1]:
+                close_screen(top[0])
+            else:
+                # Kodi runs the onInit of a window after the calls queued before it opened, as this one may be. So the
+                # window closes at the next call, after its onInit.
+                top[1] = True
+                wake()
+            return
+        wanted, STACK.wanted = STACK.wanted, None
+        if not self.bring_forward():
+            xbmc.log("Easy Movie: %s was not opened, as a dialog stayed over the screen" % wanted["screen"], xbmc.LOGINFO)
+            return
+        self.open_screen(wanted)
+
+    def bring_forward(self):
+        """Show the main window with no dialog over it, as when it waits behind the home screen or a video, for a
+        screen to open over it: Kodi opens no window while a dialog is open, and Back from a window returns to the one
+        below it. False when that does not happen within FORWARD_SECONDS, as when Kodi keeps a dialog open."""
+        deadline = time.monotonic() + FORWARD_SECONDS
+        asked = False
+        while True:
+            free = not xbmc.getCondVisibility("System.HasActiveModalDialog")
+            if free and xbmcgui.getCurrentWindowId() == self.window_id:
+                return True
+            if free and not asked:
+                xbmc.executebuiltin("ActivateWindow(%d)" % self.window_id)
+                asked = True
+            if time.monotonic() > deadline:
+                return False
+            # Not xbmc.sleep, which would run the keys and calls that wait meanwhile.
+            time.sleep(0.1)
+
+    def open_screen(self, request):
+        """Open a screen asked for over the main window. See screen_request."""
+        screen = request["screen"]
+        if screen == "series":
+            self.group_list.selectItem(SERIES_GROUP)
+            self.follow_now()
+            self.setFocusId(GROUPS)
+        elif screen == "downloads":
+            self.open_downloads()
+        elif screen == "search":
+            self.search_for(request.get("query", ""))
+        elif screen == "details":
+            self.open_asked_details(request["id"], request.get("kind"))
+        elif screen == "sources":
+            self.open_asked_sources(request["id"], request.get("kind"), request.get("season"), request.get("episode"))
+
+    def search_for(self, query):
+        """Open the search searching query, as when it is typed in the box, or as it was left without one."""
+        state = self.searches()
+        if query and (query != state.query or state.search.failed()):
+            state.start(query)
+            # Its first results take the focus.
+            state.waiting = True
+        self.search()
+
+    def library_item(self, key):
+        """The movie or series of the lists that the AI assistant knows by key, see short_id. An episode gives its
+        series, whose details list it. None when there is none."""
+        for movie in self.movies:
+            if short_id("v", movie["channel"]["id"]) == key:
+                return movie
+        for show in self.shows:
+            if short_id("s", item_id(show)) == key or \
+                    any(short_id("v", entry["channel"]["id"]) == key for entry in show["episodes"]):
+                return show
+        return None
+
+    def catalog_title(self, imdb_id, kind=None):
+        """A title of the catalog by its IMDb id, as the posters have them, with its details from Cinemeta, which list
+        the episodes of a series. kind tries only movies or series. (None, None) when Cinemeta does not have it or does
+        not answer."""
+        failed = False
+        busy(True)
+        try:
+            for each in (kind,) if kind else ("movie", "series"):
+                try:
+                    meta = cinemeta.meta(each, imdb_id)
+                except Exception as error:
+                    xbmc.log("Easy Movie: Cinemeta did not answer for %s: %s" % (imdb_id, error.__class__.__name__),
+                             xbmc.LOGINFO)
+                    failed, meta = True, None
+                if meta:
+                    return dict(cinemeta.summary(meta), id=imdb_id, kind=each), meta
+        finally:
+            busy(False)
+        if failed:
+            notify(text(30309, "Cinemeta"))
+        else:
+            xbmc.log("Easy Movie: Cinemeta has no title %s" % imdb_id, xbmc.LOGINFO)
+        return None, None
+
+    def open_asked_details(self, key, kind=None):
+        """The details of a title of the catalog by its IMDb id, or of a movie or series of the lists by the id the AI
+        assistant knows it by."""
+        if re.match(r"^tt\d+$", key):
+            item, _ = self.catalog_title(key, kind)
+            if item:
+                self.open_title(item)
+            return
+        entry = self.library_item(key)
+        if entry is None:
+            xbmc.log("Easy Movie: nothing in the lists has the id %s" % key, xbmc.LOGINFO)
+            return
+        self.open_details(entry)
+
+    def open_asked_sources(self, imdb_id, kind=None, season=None, number=None):
+        """The sources of a movie, or of an episode of a series, by its IMDb id, as its details open them, but over
+        the main window, where Back returns. A direct link chosen there plays. A series without an episode opens its
+        details, where each episode has its sources."""
+        series = kind == "series" or season is not None
+        item, meta = self.catalog_title(imdb_id, "series" if series else kind or "movie")
+        if item is None:
+            return
+        origin = {key: item[key] for key in ("kind", "id", "name", "poster", "year")}
+        if item["kind"] != "series":
+            source = self.open_sources(item["name"], "movie", imdb_id, item["poster"], origin, item["name"],
+                                       sources_info(item["year"]))
+        elif season is None or number is None:
+            self.open_title(item)
+            return
+        else:
+            video_id, title, aired = "%s:%d:%d" % (imdb_id, season, number), "", ""
+            for each_season, each_number, name, released, _, each_id in cinemeta.episodes(meta):
+                if (each_season, each_number) == (season, number):
+                    video_id, title, aired = each_id, name, released
+                    break
+            origin.update(season=season, episode=number)
+            source = self.open_sources("%s  ·  %s" % (item["name"], text(30133, season, number)), "series", video_id,
+                                       item["poster"], origin, item["name"],
+                                       sources_info(aired_year(aired, item["year"]), season, number, title))
+        if source:
+            self.play(source)
 
 
 class SearchState:
@@ -2040,7 +2269,8 @@ class SeriesDetails(xbmcgui.WindowXMLDialog):
         name = "%s  ·  %s" % (self.entry["name"], text(30133, row["season"], row["number"]))
         origin = dict(self.catalog_title, season=row["season"], episode=row["number"])
         origin.pop("addon", None)
-        source = self.window.open_sources(name, "series", row["video_id"], origin["poster"], origin)
+        info = sources_info(aired_year(row["aired"], origin.get("year") or 0), row["season"], row["number"], row["title"])
+        source = self.window.open_sources(name, "series", row["video_id"], origin["poster"], origin, self.entry["name"], info)
         if source:
             self.choice, self.source = "direct", source
             self.close()
@@ -2214,115 +2444,402 @@ class CatalogDetails(xbmcgui.WindowXMLDialog):
             self.catalog.toggle_favorite(self.item)
             self.update_watchlist()
         elif control_id == CATALOG_SOURCES:
-            self.sources(self.item["name"], self.item["id"])
+            self.sources(self.item["name"], self.item["id"], sources_info(self.year()))
         elif control_id == SERIES_SEASONS:
             self.setFocusId(SERIES_EPISODES)
         elif control_id == SERIES_EPISODES:
             position = self.getControl(SERIES_EPISODES).getSelectedPosition()
             if 0 <= position < len(self.episodes):
-                season, number, _, _, _, video_id = self.episodes[position]
-                self.sources("%s  ·  %s" % (self.item["name"], text(30133, season, number)), video_id)
+                season, number, title, aired, _, video_id = self.episodes[position]
+                self.sources("%s  ·  %s" % (self.item["name"], text(30133, season, number)), video_id,
+                             sources_info(aired_year(aired, self.year()), season, number, title))
 
-    def sources(self, title, item_id):
-        """Open the sources panel. A direct link chosen there is played once the details close."""
-        source = self.catalog.open_sources(title, self.stream_type(), item_id, self.item.get("poster", ""), self.origin(item_id))
+    def year(self):
+        return cinemeta.first_year(self.item.get("releaseInfo", ""))
+
+    def sources(self, title, item_id, info=""):
+        """Open the sources. A direct link chosen there is played once the details close."""
+        source = self.catalog.open_sources(title, self.stream_type(), item_id, self.item.get("poster", ""), self.origin(item_id),
+                                           self.item["name"], info)
         if source:
             self.choice, self.source = "play", source
             self.close()
 
 
-class SourcesPanel(xbmcgui.WindowXMLDialog):
-    """Sources of a movie or an episode from the installed addons, in a panel that slides in from the right.
+def sources_info(year=0, season=None, number=None, title=""):
+    """The line under the name of a title on the sources screen: the year of a movie, or the season, number and title
+    of an episode, with the year it aired."""
+    parts = [text(30133, season, number)] if season is not None else []
+    return "  ·  ".join(parts + [part for part in (title, str(year) if year else "") if part])
 
-    Each addon is asked at the same time, and its sources are listed as they arrive, in the order of the addons.
-    A torrent is sent to Downloads, and a direct link is set as choice to be played.
+
+def aired_year(aired, default=0):
+    return int(aired[:4]) if re.match(r"\d{4}", aired or "") else default
+
+
+def saved_order():
+    """The order of the sources chosen last, best first until one is chosen."""
+    saved = storage.read_json(SOURCES_FILE, {})
+    order = saved.get("order") if isinstance(saved, dict) else None
+    return order if order in sourcelist.ORDERS else "best"
+
+
+def flag_of(language):
+    """The image of the flag of a language, and the code to write over it when it has no flag of its own."""
+    if language in FLAGS:
+        return os.path.join(MEDIA, FLAGS[language]), ""
+    return os.path.join(MEDIA, "flag-other.png"), language
+
+
+def flag_slots(languages):
+    """The flags of the places of a row, from the left, as (image, code): the languages fill the places from the right,
+    and past SOURCES_FLAGS, the last place counts the others, as +2."""
+    shown = list(languages)
+    if len(shown) > SOURCES_FLAGS:
+        shown = shown[:SOURCES_FLAGS - 1] + ["+%d" % (len(shown) - SOURCES_FLAGS + 1)]
+    return [("", "")] * (SOURCES_FLAGS - len(shown)) + [flag_of(language) for language in shown]
+
+
+class SourcesWindow(xbmcgui.WindowXMLDialog):
+    """The sources of a movie or an episode from the installed addons, over the whole screen: the poster and name of
+    the title at the top, with what the addons are doing and the order of the sources, the filters on the left, with
+    how many sources each one shows, and the sources on the right, see sourcelist.py.
+
+    Each addon is asked at the same time, and its sources are listed as they arrive. Those that have not answered after
+    SOURCES_LATE seconds are named as late, and their sources still join the list when they answer. Until the user
+    moves in the list, it shows its first source. After that, the highlighted source stays highlighted as more
+    arrive, in the same row of the screen when the list has room for it, and the list waits for the user to stop
+    moving before it changes. Filters of different groups combine: OK turns a filter on, or off when it is on, and
+    replaces the one of its group. The order chosen is kept for the next time.
+
+    A torrent is sent to Downloads, and a direct link is set as choice to be played, as by the side panel before.
+
+    It is a dialog that covers the screen, not a full window like the search, since Kodi does not open a full window
+    while a dialog is open, as the details it opens from are. Back returns to them as they were.
     """
 
     def onInit(self):
-        self.lock = threading.Lock()
-        # Until the user moves, the list stays at its top while sources arrive.
-        self.moved = False
-        self.found = {}
-        self.failed = []
-        self.sources = []
-        self.list_control = self.getControl(SOURCES_LIST)
-        self.setProperty("title", self.title)
-        self.setProperty("status", text(30301))
-        self.getControl(SOURCES_EMPTY).setLabel(text(30301))
+        self.lock = threading.RLock()
+        self.found = sourcelist.Sources([name for name, _ in self.addons])
+        self.order = saved_order()
+        self.filters = {}
+        # The row of the list of each source, made once, and the sources shown, in their order, with their keys.
+        self.items, self.rows, self.keys = {}, [], []
+        # The rows of the left column, as ("all", ""), ("header", group) or (group, value), with their counts and state.
+        self.column, self.column_state = [], {}
+        # Set once the user moves in the list: the highlighted source then stays highlighted.
+        self.moved, self.touched, self.last_key, self.last_focus = False, False, 0.0, SOURCES_ORDER
+        self.screen_row = 0
+        self.closed = False
+        self.started = time.monotonic()
+        self.dirty = threading.Event()
+        self.filter_list = self.getControl(SOURCES_FILTERS)
+        self.source_list = self.getControl(SOURCES_LIST)
+        self.setProperty("title", self.name)
+        self.setProperty("info", self.info)
+        self.setProperty("poster", self.poster or "")
+        self.show_order()
+        self.render()
+        self.setFocusId(SOURCES_ORDER)
         for index, (name, base) in enumerate(self.addons):
             threading.Thread(target=self.ask, args=(index, name, base), daemon=True).start()
+        threading.Thread(target=self.paint, daemon=True).start()
 
     def ask(self, index, name, base):
         try:
             found = [source for source in map(stremio.describe, stremio.streams(base, self.kind, self.item_id)) if source]
-        except Exception:
+        except Exception as error:
+            # The class of the error only: the address of an addon may hold a key.
+            xbmc.log("Easy Movie: %s did not answer with sources: %s" % (name, error.__class__.__name__), xbmc.LOGINFO)
             found = None
+        self.found.arrived(index, found or [], failed=found is None)
+        self.dirty.set()
+
+    def paint(self):
+        """Show what arrived, a moment after it arrived so that addons that answer together show at once, but not while
+        the user moves in the list. Name the addons that are late once they are."""
+        late = False
+        while not self.closed:
+            if not self.dirty.wait(SOURCES_PAINT):
+                if not late and time.monotonic() - self.started >= SOURCES_LATE and self.found.pending():
+                    late = True
+                    self.render()
+                continue
+            time.sleep(SOURCES_PAINT)
+            if time.monotonic() - self.last_key < SOURCES_KEYS:
+                continue
+            self.dirty.clear()
+            self.render()
+
+    # Showing the sources
+
+    def render(self):
         with self.lock:
-            if found is None:
-                self.failed.append(name)
-            else:
-                for source in found:
-                    source["addon"] = name
-                self.found[index] = found
-            self.show()
+            if self.closed:
+                return
+            try:
+                self.show()
+            except RuntimeError:
+                # The screen closed meanwhile.
+                pass
 
     def show(self):
-        """List the sources found so far, keeping the highlighted one."""
-        position = self.list_control.getSelectedPosition()
-        selected = self.sources[position] if 0 <= position < len(self.sources) else None
-        self.sources = [source for index in sorted(self.found) for source in self.found[index]]
-        items = []
-        for source in self.sources:
-            item = xbmcgui.ListItem(source["label"], self.detail(source))
-            item.setProperty("kind", source["kind"])
-            items.append(item)
-        self.list_control.reset()
-        self.list_control.addItems(items)
-        if self.moved and selected in self.sources:
-            self.list_control.selectItem(self.sources.index(selected))
-        done = len(self.found) + len(self.failed) == len(self.addons)
-        count = text(30303) if len(self.sources) == 1 else text(30302, len(self.sources))
-        status = count if done else count + "  ·  " + text(30301)
-        if done and self.failed:
-            status += "  ·  " + text(30309, ", ".join(self.failed))
-        self.setProperty("status", status)
-        self.getControl(SOURCES_EMPTY).setLabel("" if self.sources else text(30301) if not done else text(30304))
-        if self.sources and self.getFocusId() != SOURCES_LIST:
+        # What has not answered first: an addon that answers meanwhile is then in the list, never left out of it while
+        # it shows as done.
+        pending, failed = self.found.pending(), self.found.failed()
+        rows = self.found.rows()
+        self.show_column(sourcelist.facets(rows, self.filters), len(rows))
+        self.show_rows(sourcelist.shown(rows, self.filters, self.order))
+        late = time.monotonic() - self.started >= SOURCES_LATE
+        if self.filters:
+            count = text(30725, len(self.rows), len(rows))
+        else:
+            count = text(30303) if len(rows) == 1 else text(30302, len(rows)) if rows else ""
+        status = [count]
+        if pending:
+            status.append(text(30726 if late else 30445, ", ".join(pending)))
+        if failed:
+            status.append(text(30309, ", ".join(failed)))
+        self.setProperty("status", "  ·  ".join(part for part in status if part))
+        self.setProperty("searching", "true" if pending else "false")
+        if self.rows:
+            message = ""
+        elif rows:
+            message = text(30731)
+        elif pending:
+            message = text(30301)
+        else:
+            message = text(30304) + ("[CR]" + text(30309, ", ".join(failed)) if failed else "")
+        self.setProperty("message", message)
+        if self.rows and not self.touched and self.getFocusId() != SOURCES_LIST:
+            # The first sources take the focus, unless the user moved meanwhile.
             self.setFocusId(SOURCES_LIST)
+            self.last_focus = SOURCES_LIST
 
-    def detail(self, source):
-        parts = [text(30305 if source["kind"] == "torrent" else 30306)]
-        parts += [part for part in (source["quality"], " ".join(source["languages"]), source["size"]) if part]
+    def show_order(self):
+        self.setProperty("order", text(30700, text(ORDER_NAMES[self.order])))
+
+    def show_column(self, facets, total):
+        """The filters of the groups that have more than one value, each with its count, keeping the one highlighted."""
+        column = [("all", "")]
+        counts = {("all", ""): total}
+        for group, found in facets:
+            column.append(("header", group))
+            for value, count in found:
+                column.append((group, value))
+                counts[(group, value)] = count
+        if column != self.column:
+            position = self.filter_list.getSelectedPosition()
+            selected = self.column[position] if 0 <= position < len(self.column) else None
+            self.filter_list.reset()
+            self.filter_list.addItems([self.column_item(entry) for entry in column])
+            self.filter_list.selectItem(column.index(selected) if selected in column else 0)
+            self.column, self.column_state = column, {}
+        for index, entry in enumerate(column):
+            if entry[0] == "header":
+                continue
+            state = (counts[entry], self.is_on(entry))
+            if self.column_state.get(entry) != state:
+                item = self.filter_list.getListItem(index)
+                item.setLabel2(str(state[0]))
+                item.setProperty("active", "true" if state[1] else "false")
+                self.column_state[entry] = state
+
+    def column_item(self, entry):
+        group, value = entry
+        if group == "header":
+            item = xbmcgui.ListItem(text(SOURCE_GROUPS[value]))
+            item.setProperty("kind", "header")
+            return item
+        item = xbmcgui.ListItem(text(30708) if group == "all" else self.value_name(group, value))
+        if group == "language" and value:
+            flag, code = flag_of(value)
+            item.setProperty("flag", flag)
+            item.setProperty("code", code)
+        return item
+
+    def value_name(self, group, value):
+        if group == "quality":
+            return value or text(30709)
+        if group == "kind":
+            return text(30305 if value == "torrent" else 30306)
+        if group == "language":
+            return text(LANGUAGE_NAMES[value]) if value in LANGUAGE_NAMES else value or text(30710)
+        return self.found.name(value)
+
+    def is_on(self, entry):
+        group, value = entry
+        return not self.filters if group == "all" else self.filters.get(group) == value
+
+    def show_rows(self, rows):
+        """List the sources, keeping the highlighted one once the user moved in the list."""
+        keys = [row["key"] for row in rows]
+        if keys == self.keys:
+            return
+        position = self.source_list.getSelectedPosition()
+        focused = self.keys[position] if self.moved and 0 <= position < len(self.keys) else None
+        screen_row = self.cursor_row() if focused else 0
+        for row in rows:
+            if row["key"] not in self.items:
+                self.items[row["key"]] = self.source_item(row)
+        self.source_list.reset()
+        self.source_list.addItems([self.items[key] for key in keys])
+        self.rows, self.keys = rows, keys
+        if not rows:
+            if self.getFocusId() == SOURCES_LIST:
+                self.setFocusId(SOURCES_FILTERS)
+            return
+        if focused in keys:
+            self.place(keys.index(focused), screen_row)
+        else:
+            self.moved = False
+            self.source_list.selectItem(0)
+
+    def cursor_row(self):
+        """The row of the screen the highlighted source is in. Kodi reads it from the dialog on top, so while another
+        one is over this screen, as the choice of the order, it keeps the row read last."""
+        try:
+            self.screen_row = int(xbmc.getInfoLabel("Container(%d).Position" % SOURCES_LIST))
+        except ValueError:
+            pass
+        return self.screen_row
+
+    def place(self, index, screen_row):
+        """Highlight the source at index in the row of the screen where it was. Kodi scrolls a list only as far as the
+        item it selects, so the list first selects the source to show at the top, then the one to show at the bottom."""
+        top = max(index - min(max(screen_row, 0), SOURCES_ROWS - 1), 0)
+        self.source_list.selectItem(top)
+        self.source_list.selectItem(min(top + SOURCES_ROWS - 1, len(self.keys) - 1))
+        self.source_list.selectItem(index)
+
+    def source_item(self, row):
+        source = row["source"]
+        # Made off the screen, without waiting for Kodi at each property: a title can have hundreds of sources.
+        item = xbmcgui.ListItem(source["label"], self.detail(row), offscreen=True)
+        item.setProperty("kind", row["kind"])
+        item.setProperty("quality", row["quality"])
+        for slot, (flag, code) in enumerate(flag_slots(row["languages"]), 1):
+            item.setProperty("flag%d" % slot, flag)
+            item.setProperty("code%d" % slot, code)
+        return item
+
+    def detail(self, row):
+        """Torrent or Direct link, what the quality says besides the resolution, the size, the seeds and the addon."""
+        source = row["source"]
+        parts = [text(30305 if row["kind"] == "torrent" else 30306)]
+        parts += [part for part in (sourcelist.extras(source["quality"]), source["size"]) if part]
         if source["seeds"] is not None:
             parts.append(text(30307, source["seeds"]))
         parts.append(source["addon"])
         return "  ·  ".join(parts)
 
+    # Keys
+
     def onAction(self, action):
-        # The panel came in from the right, so Left also closes it.
-        if action.getId() in ACTION_BACK or action.getId() == ACTION_LEFT:
-            self.close()
-        elif action.getId() in (ACTION_UP, ACTION_DOWN):
-            self.moved = True
+        action_id = action.getId()
+        focus = self.getFocusId()
+        if action_id in ACTION_BACK:
+            self.leave()
+            return
+        if action_id in (ACTION_LEFT, ACTION_RIGHT, ACTION_UP, ACTION_DOWN):
+            self.touched = True
+        if focus == SOURCES_LIST:
+            self.last_key = time.monotonic()
+            if action_id in (ACTION_UP, ACTION_DOWN) and self.last_focus == SOURCES_LIST:
+                self.moved = True
+                # Kodi moved before calling onAction: the row is read now, while this screen is the one on top.
+                self.cursor_row()
+        elif focus == SOURCES_FILTERS and action_id in (ACTION_UP, ACTION_DOWN):
+            self.skip_header(action_id)
+        elif focus == SOURCES_FILTERS and action_id == ACTION_RIGHT:
+            self.focus_list()
+        elif focus == SOURCES_ORDER and action_id == ACTION_DOWN and not self.keys:
+            # The list is empty, so Kodi did not go down to it.
+            self.setFocusId(SOURCES_FILTERS)
+        self.last_focus = self.getFocusId()
+
+    def skip_header(self, action_id):
+        """Go past the name of a group, which is not a filter."""
+        with self.lock:
+            position = self.filter_list.getSelectedPosition()
+            if 0 <= position < len(self.column) and self.column[position][0] == "header":
+                target = position + (1 if action_id == ACTION_DOWN else -1)
+                if 0 <= target < len(self.column):
+                    self.filter_list.selectItem(target)
+
+    def focus_list(self):
+        if self.keys:
+            self.setFocusId(SOURCES_LIST)
 
     def onClick(self, control_id):
-        if control_id != SOURCES_LIST:
+        self.touched = True
+        if control_id == SOURCES_ORDER:
+            self.choose_order()
+        elif control_id == SOURCES_FILTERS:
+            self.toggle_filter()
+        elif control_id == SOURCES_LIST:
+            self.open_source()
+
+    def choose_order(self):
+        orders = list(sourcelist.ORDERS)
+        choice = xbmcgui.Dialog().select(text(30727), [text(ORDER_NAMES[order]) for order in orders],
+                                         preselect=orders.index(self.order))
+        if choice < 0 or orders[choice] == self.order:
             return
-        position = self.list_control.getSelectedPosition()
-        if not 0 <= position < len(self.sources):
-            return
-        source = self.sources[position]
+        self.order = orders[choice]
+        storage.write_json(SOURCES_FILE, {"order": self.order})
+        self.show_order()
+        with self.lock:
+            # The list starts again at its first source.
+            self.moved = False
+            self.keys = None
+            self.render()
+
+    def toggle_filter(self):
+        """Turn the highlighted filter on, or off when it is on. All sources turns every filter off."""
+        with self.lock:
+            position = self.filter_list.getSelectedPosition()
+            if not 0 <= position < len(self.column):
+                return
+            group, value = self.column[position]
+            if group == "header":
+                return
+            if group == "all":
+                self.filters.clear()
+            elif self.filters.get(group) == value:
+                del self.filters[group]
+            else:
+                self.filters[group] = value
+            # The list starts again at its first source.
+            self.moved = False
+            self.keys = None
+            self.render()
+
+    def open_source(self):
+        """A torrent goes to Downloads. A direct link plays while it downloads, or is saved to the download folder to
+        watch later. The screen closes once one of them is done, back to the details."""
+        with self.lock:
+            position = self.source_list.getSelectedPosition()
+            if not 0 <= position < len(self.rows):
+                return
+            source = self.rows[position]["source"]
         if source["kind"] == "torrent":
             if self.catalog.download(source, self.origin):
-                self.close()
+                self.leave()
             return
-        # A direct link plays while it downloads, or is saved to the download folder to watch later.
         choice = xbmcgui.Dialog().contextmenu([text(30349), text(30350)])
         if choice == 0:
             self.choice = dict(source, title=self.title, poster=self.poster)
-            self.close()
+            self.leave()
         elif choice == 1 and self.catalog.download_direct(source, self.title, self.origin):
-            self.close()
+            self.leave()
+
+    def leave(self):
+        """Close the screen, back to the details. The addons that have not answered are no longer waited for."""
+        with self.lock:
+            self.closed = True
+        self.dirty.set()
+        self.close()
 
 
 def load_addon(url, configured=True):
@@ -2397,7 +2914,7 @@ def configure_on_phone(name, configure):
         phonelink.qr_png(link.address(ip), qr)
         window = PhoneWindow("script-m3u-movies-phone.xml", PATH, "default", "1080i")
         window.link, window.qr, window.name, window.address = link, qr, name, link.address(ip)
-        window.doModal()
+        modal(window)
         del window
     except OSError as error:
         xbmcgui.Dialog().ok(TITLE, text(30434, error))
@@ -2480,7 +2997,7 @@ class AddonsWindow(xbmcgui.WindowXMLDialog):
 
     def discover(self):
         window = DiscoverWindow("script-m3u-movies-discover.xml", PATH, "default", "1080i")
-        window.doModal()
+        modal(window)
         changed = window.changed
         del window
         if changed:
@@ -2734,7 +3251,7 @@ class ListManager(xbmcgui.WindowXMLDialog):
         elif control_id == MANAGER_GITHUB:
             repos = RepoManager("script-m3u-movies-repos.xml", PATH, "default", "1080i")
             repos.on_change = self.changed
-            repos.doModal()
+            modal(repos)
             del repos
         elif control_id == MANAGER_REMOVED:
             self.show_removed()
@@ -2788,25 +3305,43 @@ def on_sd_card(path):
     return xbmc.getCondVisibility("System.HasAddon(service.libreelec.settings)") and path.startswith("/storage")
 
 
-def picked_status(torrent, item, pick, free=None):
+# Names of the states of a download.
+STATE_NAMES = {"metadata": 30179, "checking": 30180, "paused": 30181, "finished": 30182, "downloading": 30183,
+               "queued": 30351}
+
+
+def paused_why(torrent, free, stopped):
+    """Why a paused torrent is paused: "full" when its folder has no room for it, which the engine pauses it for,
+    "stopped" when the user paused it, or "queued" when it waits its turn, see priority.py. stopped are the torrents the
+    user paused, and free the free bytes of the folder, or None."""
+    status = torrent.get("status") or {}
+    if torrent["info_hash"] in stopped:
+        left = status.get("total_wanted", 0) - status.get("total_wanted_done", 0)
+        return "full" if free is not None and free < min(left, LOW_SPACE) else "stopped"
+    return "queued" if priority.has_room(status, free) else "full"
+
+
+def picked_status(torrent, item, pick, free=None, stopped=()):
     """Detail line, progress and state of a file picked from a torrent, for the list of downloads. The torrent
-    downloads its picked files together, so their speed shows in the header only."""
+    downloads its picked files together, so their speed shows in the header only. stopped are the torrents the user
+    paused."""
     torrent_state = torrents.state_of(torrent.get("status") or {})
     status = item.get("status") or {}
     total = status.get("total") or item.get("length", 0)
     done = status.get("total_done", 0)
+    why = None
     if total and done >= total:
         state = "finished"
     elif item["id"] in pick.get("paused", []):
         state = "paused"
-    elif torrent_state in ("paused", "metadata", "checking"):
+    elif torrent_state == "paused":
+        why = paused_why(torrent, free, stopped)
+        state = "queued" if why == "queued" else "paused"
+    elif torrent_state in ("metadata", "checking", "queued"):
         state = torrent_state
     else:
         state = "downloading"
-    # The engine pauses a torrent when the folder is full.
-    full = state == "paused" and torrent_state == "paused" and free is not None and free < min(total - done, LOW_SPACE)
-    parts = [text(30312) if full else text({"metadata": 30179, "checking": 30180, "paused": 30181, "finished": 30182,
-                                             "downloading": 30183}[state])]
+    parts = [text(30312) if why == "full" else text(STATE_NAMES[state])]
     if total:
         parts.append(size_text(total) if state == "finished" else text(30185, size_text(done), size_text(total)))
     return "  ·  ".join(parts), int(done * 100 / total) if total else 0, state
@@ -2854,15 +3389,7 @@ def direct_status(job):
              "failed": "paused"}.get(job["state"], "downloading")
     done, total = job["done"], job["total"]
     progress = int(done * 100 / total) if total else (100 if job["state"] == "finished" else 0)
-    labels = {"queued": text(30351), "downloading": text(30183), "paused": text(30181), "finished": text(30182),
-              "failed": text(30352, job.get("error") or "?")}
-    if job["state"] in ("queued", "downloading") and not drives.mounted(job["path"]):
-        # The service waits for the drive of its folder.
-        labels[job["state"]] = text(30387, os.path.dirname(job["path"]))
-    elif job["state"] == "queued" and job.get("tries"):
-        # The server did not answer or the connection dropped, and the service tries again.
-        labels["queued"] = text(30392, job["tries"], len(direct.RETRY_SECONDS))
-    parts = [text(30306), labels.get(job["state"], text(30351))]
+    parts = [text(30306), direct_label(job)]
     if job["state"] == "downloading" and job["rate"]:
         parts.append(rate_text(job["rate"]))
     if total:
@@ -2876,17 +3403,30 @@ def direct_status(job):
     return "  ·  ".join(parts), progress, state
 
 
-def download_status(torrent, free=None):
-    """Detail line, progress and state of a download for the list.
+def direct_label(job):
+    """The state of a direct link, in words."""
+    if job["state"] in ("queued", "downloading") and not drives.mounted(job["path"]):
+        # The service waits for the drive of its folder.
+        return text(30387, os.path.dirname(job["path"]))
+    if job["state"] == "queued" and job.get("tries"):
+        # The server did not answer or the connection dropped, and the service tries again.
+        return text(30392, job["tries"], len(direct.RETRY_SECONDS))
+    return {"queued": text(30351), "downloading": text(30183), "paused": text(30181), "finished": text(30182),
+            "failed": text(30352, job.get("error") or "?")}.get(job["state"], text(30351))
+
+
+def download_status(torrent, free=None, stopped=()):
+    """Detail line, progress and state of a download for the list. stopped are the torrents the user paused: another
+    paused torrent waits its turn, or has no room in its folder.
 
     The engine pauses a download when the folder is full, which is shown as no space left instead of paused."""
     status = torrent.get("status") or {}
     state = torrents.state_of(status)
     total = status.get("total_wanted") or torrent.get("size", 0)
-    left_bytes = total - status.get("total_wanted_done", 0)
-    full = state == "paused" and free is not None and free < min(left_bytes, LOW_SPACE)
-    parts = [text(30312) if full else text({"metadata": 30179, "checking": 30180, "paused": 30181, "finished": 30182,
-                                             "downloading": 30183}[state])]
+    why = paused_why(torrent, free, stopped) if state == "paused" else None
+    if why == "queued":
+        state = "queued"
+    parts = [text(30312) if why == "full" else text(STATE_NAMES[state])]
     if state == "downloading":
         parts.append(rate_text(status.get("download_rate", 0)))
         parts.append(text(30184, status.get("peers", 0)))
@@ -2910,22 +3450,163 @@ def held_status(saved, folder):
     return "  ·  ".join(parts), saved["progress"], state
 
 
-class DownloadsWindow(xbmcgui.WindowXMLDialog):
-    """Torrent downloads: add a magnet link or a .torrent file, choose the folder, and follow the list.
+# Rows of the Downloads screen: dicts with the key of the row, the key of its download in the order, "unit", its
+# kind (torrent or direct), name, state, group (active, queued, paused, waiting or finished, for the filters), status
+# line, progress in percent or None, size and bytes done, speed and seconds left when they are known, and the poster of
+# its title. "pace" is the speed it is ordered by: that of its torrent for a file picked from one.
 
-    Each row has a key: the info hash of a torrent, "file:<info hash>:<file id>" for a file picked from a torrent, as
-    an episode of a season pack, "held:<info hash>" for a torrent that the engine has not loaded, as one waiting for
-    the drive of its folder, or "direct:<job id>" for a direct link."""
+def torrent_row(torrent, free, stopped, poster=""):
+    status = torrent.get("status") or {}
+    state = torrents.state_of(status)
+    why = paused_why(torrent, free, stopped) if state == "paused" else None
+    if why == "queued":
+        state = "queued"
+    rate = status.get("download_rate", 0) if state == "downloading" else None
+    detail = [text(30312) if why == "full" else text(STATE_NAMES[state])]
+    if state == "downloading":
+        detail.append(text(30184, status.get("peers", 0)))
+    return {"key": torrent["info_hash"], "unit": torrent["info_hash"], "kind": "torrent",
+            "name": torrent.get("name") or torrent["info_hash"], "state": state, "group": group_of(state),
+            "status": "  ·  ".join(detail), "progress": int(status.get("progress", 0)),
+            "size": status.get("total_wanted") or torrent.get("size", 0), "done": status.get("total_wanted_done", 0),
+            "rate": rate, "pace": rate or 0, "left": torrents.remaining_seconds(status) if rate else 0, "poster": poster}
+
+
+def picked_row(torrent, item, pick, free, stopped, folder, origins):
+    """The row of a file picked from a torrent. Its speed is that of the torrent, which downloads its picked files
+    together, so it is not shown."""
+    detail, progress, state = picked_status(torrent, item, pick, free, stopped)
+    status = item.get("status") or {}
+    torrent_status = torrent.get("status") or {}
+    path = downloads.file_path(pick.get("folder", folder), item)
+    return {"key": "file:%s:%d" % (torrent["info_hash"], item["id"]), "unit": torrent["info_hash"], "kind": "torrent",
+            "name": picked_label(item, pick.get("folder", folder), origins), "state": state, "group": group_of(state),
+            "status": detail.split("  ·  ")[0], "progress": progress, "size": status.get("total") or item.get("length", 0),
+            "done": status.get("total_done", 0), "rate": None,
+            "pace": torrent_status.get("download_rate", 0) if state == "downloading" else 0, "left": 0,
+            "poster": (origins.get(path) or {}).get("poster", "")}
+
+
+def held_row(info_hash, saved, folder):
+    """The row of a torrent the engine has not loaded, as one waiting for the drive of its folder."""
+    detail, progress, state = held_status(saved, folder)
+    waiting = state != "finished" and not drives.available(folder)
+    status = text(30387, folder) if not drives.available(folder) else detail.split("  ·  ")[0]
+    return {"key": "held:" + info_hash, "unit": info_hash, "kind": "torrent", "name": saved["name"] or info_hash,
+            "state": state, "group": "waiting" if waiting else group_of(state), "status": status,
+            "progress": progress, "size": saved["size"], "done": saved["size"] * (progress or 0) // 100, "rate": None,
+            "pace": 0, "left": 0, "poster": ""}
+
+
+def direct_row(job, origins):
+    _, progress, state = direct_status(job)
+    downloading = job["state"] == "downloading" and job["rate"]
+    if job["state"] in ("queued", "downloading") and not drives.mounted(job["path"]):
+        group = "waiting"
+    else:
+        group = {"queued": "queued", "downloading": "active", "finished": "finished"}.get(job["state"], "paused")
+    return {"key": "direct:" + job["id"], "unit": "direct:" + job["id"], "kind": "direct", "name": job["title"],
+            "state": "queued" if job["state"] == "queued" else state, "group": group, "status": direct_label(job),
+            "progress": progress, "size": job["total"], "done": job["done"], "rate": job["rate"] if downloading else None,
+            "pace": job["rate"] if downloading else 0,
+            "left": int((job["total"] - job["done"]) / job["rate"]) if downloading and job["total"] else 0,
+            "poster": (origins.get(job["path"]) or {}).get("poster", "")}
+
+
+def group_of(state):
+    """The filter of a download by its state."""
+    return {"finished": "finished", "queued": "queued", "paused": "paused"}.get(state, "active")
+
+
+def sorted_downloads(rows, sort, rank):
+    """The keys of rows in the order sort, see DOWNLOAD_ORDERS. rank gives the place of each download in the order they
+    download. In that order, the finished ones, which no longer download, come last, the newest first."""
+    last = len(rank)
+
+    def key(row):
+        place = rank.get(row["unit"], last)
+        if sort == "name":
+            return row["name"].casefold(), row["index"]
+        if sort == "progress":
+            return -(row["progress"] if row["progress"] is not None else -1), place, row["index"]
+        if sort == "size":
+            return -row["size"], place, row["index"]
+        if sort == "added":
+            return -row["added"], row["index"]
+        if sort == "status":
+            return GROUP_RANK[row["group"]], place, row["index"]
+        if sort == "speed":
+            return -row["pace"], place, row["index"]
+        finished = row["group"] == "finished"
+        return finished, -row["added"] if finished else place, row["index"]
+
+    return [row["key"] for row in sorted(rows, key=key)]
+
+
+def download_matches(row, filter_key):
+    return filter_key == "all" or row["group"] == filter_key
+
+
+class DownloadsState:
+    """The Downloads screen as it was left: the filter, the download highlighted and where the focus was. It lives as
+    long as the main window, so the screen opens again as it was. The order of the list is saved, see
+    DOWNLOADS_VIEW_FILE."""
+
+    def __init__(self):
+        sort = storage.read_json(DOWNLOADS_VIEW_FILE, {}).get("sort")
+        self.sort = sort if sort in dict(DOWNLOAD_ORDERS) else "priority"
+        self.filter, self.selected, self.focus = "all", None, DOWNLOADS_LIST
+
+    def choose_sort(self, sort):
+        self.sort = sort
+        storage.write_json(DOWNLOADS_VIEW_FILE, {"sort": sort})
+
+
+class DownloadsWindow(xbmcgui.WindowXML):
+    """Downloads: the torrents, the files picked from them and the direct links, which download in the order of the
+    list, see priority.py.
+
+    Add magnet link, Add .torrent file, Change folder and Clear list are at the top, with the folder and its free space
+    on their right, and below them how many download and how fast. On the left, the filters show only some downloads,
+    with how many each has, and below them are the order of the list and how many download at the same time. Each row
+    has a key: the info hash of a torrent, "file:<info hash>:<file id>" for a file picked from a torrent, as an episode
+    of a season pack, "held:<info hash>" for a torrent that the engine has not loaded, as one waiting for the drive of
+    its folder, or "direct:<job id>" for a direct link.
+
+    The rows update every few seconds in place, keeping their order, so the highlighted one never moves under the user:
+    the list is ordered again only when the screen opens, when an order or filter is chosen, and when the order of the
+    downloads changes here. Menu on a row pauses or resumes it, takes it off the list, or changes its turn: Download
+    first, Download last, or Move in the queue, where Up and Down move it until OK.
+
+    It is a full window, as the search, and Back returns to the main window as it was."""
 
     def onInit(self):
-        self.closed = False
-        self.keys = []
-        self.updating = getattr(self, "updating", None) or threading.Lock()
+        on_top(xbmcgui.getCurrentWindowId())
+        if getattr(self, "loaded", False):
+            # Back from a window opened over this one.
+            self.render()
+            self.restore_focus()
+            return
+        self.loaded, self.closed = True, False
+        self.state = self.main.downloads_screen()
+        # The updates of the thread that follows the downloads and those of the actions taken here, one at a time.
+        self.updating = threading.RLock()
         self.list_control = self.getControl(DOWNLOADS_LIST)
+        self.filter_list = self.getControl(DOWNLOADS_FILTERS)
         self.engine = engine()
+        # The downloads by key as last read, the saved order and when each was added, and the totals of the header.
+        self.rows, self.order, self.added, self.jobs = {}, [], {}, {}
+        self.free, self.speeds = None, (0, 0)
+        # The keys of the downloads in the order they download, but the finished ones, the rows shown, the filters of
+        # the column, and the row highlighted before the last key.
+        self.units, self.shown, self.filters, self.list_position = [], [], [], -1
+        # While a download moves in the queue: its key in the order, the order as it is moved, until OK, and before.
+        self.moving, self.pending, self.moved_from = None, None, None
+        # Posters of the titles of whole torrents by info hash, found in their files on the thread of the updates.
+        self.posters = {}
         self.folder = ADDON.getSetting("download_folder")
         if not self.folder and not self.choose_folder():
-            self.close()
+            self.leave()
             return
         self.show_folder()
         # Without its drive, the folder cannot take files, but the list opens all the same, with its downloads waiting.
@@ -2935,8 +3616,8 @@ class DownloadsWindow(xbmcgui.WindowXMLDialog):
             self.show_folder()
         if drives.available(self.folder):
             self.start_engine()
-        self.update()
-        self.setFocusId(DOWNLOADS_LIST if self.keys else DOWNLOADS_MAGNET)
+        self.update(resort=True)
+        self.restore_focus()
         threading.Thread(target=self.follow, daemon=True).start()
 
     def start_engine(self):
@@ -2963,12 +3644,11 @@ class DownloadsWindow(xbmcgui.WindowXMLDialog):
         return self.engine.running() or self.start_engine()
 
     def show_folder(self, free=None):
-        folder = text(30165, self.folder)
+        self.setProperty("folder", text(30165, self.folder))
         if not drives.available(self.folder):
-            folder += "  ·  " + text(30386)
-        elif free is not None:
-            folder += "  ·  " + text(30313, size_text(free))
-        self.setProperty("folder", folder)
+            self.setProperty("free", text(30386))
+        else:
+            self.setProperty("free", "" if free is None else text(30313, size_text(free)))
 
     def follow(self):
         """Update the list every few seconds while the window is open. An update that fails is skipped, and the next
@@ -2978,20 +3658,22 @@ class DownloadsWindow(xbmcgui.WindowXMLDialog):
             if self.closed:
                 break
             try:
-                self.update()
+                self.update(posters=True)
             except Exception as error:
                 xbmc.log("Easy Movie: the list of downloads was not updated: %s" % error, xbmc.LOGWARNING)
 
-    def update(self):
-        """Show the downloads: torrents, then direct links. A torrent of which only picked files download shows a row
-        for each of them, once its files are known. Rows are updated in place, so the selection stays while they
-        change."""
-        # The thread that follows the downloads and the actions taken here both update the list, one at a time, since
-        # one emptying the list while the other filled it stopped the updates.
+    def update(self, resort=False, posters=False):
+        """Read the downloads again and show them. resort orders the list again, and posters looks for the posters of
+        the torrents that have none yet, which asks the engine for their files."""
         with self.updating:
-            self.show_downloads()
+            self.read_downloads(posters)
+            self.render(resort)
 
-    def show_downloads(self):
+    # Reading the downloads
+
+    def read_downloads(self, posters=False):
+        """Read the downloads: torrents, then those the engine has not loaded, then direct links. A torrent of which
+        only picked files download has a row for each of them, once its files are known."""
         try:
             items = self.engine.torrents()
         except torrents.EngineError:
@@ -3000,16 +3682,16 @@ class DownloadsWindow(xbmcgui.WindowXMLDialog):
         self.jobs = {job["id"]: job for job in jobs}
         picks = self.checked_picks(items)
         running, items = items is not None, items or []
-        origins = None
-        available = drives.available(self.folder)
         # Without its drive, the folder is in the memory of the device, whose space is not the drive's.
-        free = free_space(self.folder) if available else None
-        self.show_folder(free)
-        # Each row: its key, name, detail line, progress and state.
-        rows = []
+        free = free_space(self.folder) if drives.available(self.folder) else None
+        saved = priority.read(downloads.PRIORITY_FILE)
+        stopped = priority.stopped(saved, items)
+        origins = storage.get_origins()
+        rows, added = [], {}
         down = up = 0
         for torrent in items:
             info_hash, status = torrent["info_hash"], torrent.get("status") or {}
+            added[info_hash] = self.engine.added(info_hash)
             # Torrest takes a few seconds to report no speed for a paused torrent.
             if torrents.state_of(status) != "paused":
                 down += status.get("download_rate", 0)
@@ -3017,40 +3699,35 @@ class DownloadsWindow(xbmcgui.WindowXMLDialog):
             pick = picks.get(info_hash)
             files = self.picked_files(info_hash, pick) if pick else []
             if not files:
-                rows.append((info_hash, torrent.get("name") or info_hash, *download_status(torrent, free)))
+                rows.append(torrent_row(torrent, free, stopped, self.poster(info_hash, posters, origins)))
                 continue
-            if origins is None:
-                origins = storage.get_origins()
-            for item in files:
-                rows.append(("file:%s:%d" % (info_hash, item["id"]), picked_label(item, pick.get("folder", self.folder), origins),
-                             *picked_status(torrent, item, pick, free)))
+            rows += [picked_row(torrent, item, pick, free, stopped, self.folder, origins) for item in files]
         loaded = {torrent["info_hash"] for torrent in items}
-        for info_hash, saved in self.engine.waiting(running).items():
+        for info_hash, held in self.engine.waiting(running).items():
             if info_hash not in loaded:
-                rows.append(("held:" + info_hash, saved["name"] or info_hash,
-                             *held_status(saved, saved["folder"] or self.folder)))
+                added[info_hash] = self.engine.added(info_hash)
+                rows.append(held_row(info_hash, held, held["folder"] or self.folder))
         for job in jobs:
-            rows.append(("direct:" + job["id"], job["title"], *direct_status(job)))
+            added["direct:" + job["id"]] = job.get("added", 0)
+            rows.append(direct_row(job, origins))
             down += job["rate"] if job["state"] == "downloading" else 0
-        keys = [row[0] for row in rows]
-        if keys != self.keys or self.list_control.size() != len(rows):
-            position = self.list_control.getSelectedPosition()
-            self.list_control.reset()
-            self.list_control.addItems([xbmcgui.ListItem() for _ in rows])
-            if rows:
-                self.list_control.selectItem(min(max(position, 0), len(rows) - 1))
-            self.keys = keys
-            if not rows and self.getFocusId() == DOWNLOADS_LIST:
-                self.setFocusId(DOWNLOADS_MAGNET)
-        for number, (_, name, detail, progress, state) in enumerate(rows):
-            row = self.list_control.getListItem(number)
-            row.setLabel(name)
-            row.setLabel2(detail)
-            row.setProperty("progress", str(progress or 0))
-            row.setProperty("percent", "" if progress is None else "%d%%" % progress)
-            row.setProperty("state", state)
-        self.setProperty("summary", text(30193, rate_text(down), rate_text(up)) if rows else "")
-        self.getControl(DOWNLOADS_EMPTY).setLabel("" if rows else text(30169 if available else 30388))
+        for index, row in enumerate(rows):
+            row["index"], row["added"] = index, added.get(row["unit"], 0)
+        self.rows, self.order, self.added = {row["key"]: row for row in rows}, saved["order"], added
+        self.free, self.speeds = free, (down, up)
+
+    def poster(self, info_hash, look, origins):
+        """The poster of the title of a whole torrent, from the paths of its files in the origins. With look, its files
+        are asked for when it is not known yet. Empty when there is none."""
+        if info_hash not in self.posters and look:
+            try:
+                files = self.engine.files(info_hash)
+            except torrents.EngineError:
+                files = []
+            if files:
+                found = (origins.get(downloads.file_path(self.folder, item)) or {} for item in files)
+                self.posters[info_hash] = next((origin["poster"] for origin in found if origin.get("poster")), "")
+        return self.posters.get(info_hash, "")
 
     def checked_picks(self, items):
         """The picks, with picks found again for a torrent that downloads none of its files, as one whose files were
@@ -3085,15 +3762,208 @@ class DownloadsWindow(xbmcgui.WindowXMLDialog):
             return []
         return sorted((item for item in files if item["id"] in pick["files"]), key=lambda item: item["path"].casefold())
 
+    # Showing them
+
+    def render(self, resort=False):
+        """Show the downloads as last read: the filters with their counts, the rows and the header. resort orders the
+        rows again; otherwise they keep their places, the new ones coming last."""
+        with self.updating:
+            try:
+                self.show_downloads(resort)
+            except RuntimeError:
+                # The screen closed meanwhile.
+                pass
+
+    def show_downloads(self, resort):
+        rows = self.rows
+        order = self.pending if self.pending is not None else self.order
+        units = priority.ordered({row["unit"] for row in rows.values()}, order, self.added)
+        unfinished = {row["unit"] for row in rows.values() if row["group"] != "finished"}
+        self.units = [unit for unit in units if unit in unfinished]
+        rank = {unit: index for index, unit in enumerate(self.units)}
+        self.show_filters()
+        matching = [row for row in rows.values() if download_matches(row, self.state.filter)]
+        if resort:
+            shown = sorted_downloads(matching, self.state.sort, rank)
+        else:
+            kept = [key for key in self.shown if key in rows]
+            shown = kept + sorted_downloads([row for row in matching if row["key"] not in kept], self.state.sort, rank)
+        self.show_rows(shown, rank)
+        down, up = self.speeds
+        active = sum(row["group"] == "active" for row in rows.values())
+        queued = sum(row["group"] == "queued" for row in rows.values())
+        parts = [text(30479) if len(rows) == 1 else text(30478, len(rows))] if rows else []
+        parts += [text(30480, active)] if active else []
+        parts += [text(30481, queued)] if queued else []
+        parts += [text(30193, rate_text(down), rate_text(up))] if rows else []
+        self.setProperty("summary", "  ·  ".join(parts))
+        self.show_folder(self.free)
+        self.setProperty("sort", self.state.sort)
+        self.setProperty("order", text(dict(DOWNLOAD_ORDERS)[self.state.sort]))
+        self.setProperty("at_once", str(downloads.slots()))
+        self.setProperty("moving", "true" if self.moving is not None else "")
+        if shown:
+            message = ""
+        elif rows:
+            message = text(30488)
+        else:
+            message = text(30169 if drives.available(self.folder) else 30388)
+        self.setProperty("message", message)
+
+    def show_filters(self):
+        """The filters with how many downloads each has. Waiting for the folder shows only while a download waits."""
+        counts = {key: sum(download_matches(row, key) for row in self.rows.values()) for key, _ in DOWNLOAD_FILTERS}
+        filters = [key for key, _ in DOWNLOAD_FILTERS if key != "waiting" or counts[key] or self.state.filter == key]
+        if filters != self.filters:
+            position = filters.index(self.state.filter) if self.state.filter in filters else 0
+            self.filter_list.reset()
+            self.filter_list.addItems([xbmcgui.ListItem(text(dict(DOWNLOAD_FILTERS)[key])) for key in filters])
+            self.filter_list.selectItem(position)
+            self.filters = filters
+        for index, key in enumerate(filters):
+            self.filter_list.getListItem(index).setLabel2(str(counts[key]))
+
+    def show_rows(self, shown, rank):
+        """Show the rows of the keys shown, in this order, keeping the highlighted one. When rows only left the list or
+        came after the others, the list changes in place, so it does not scroll."""
+        # The row that moves stays highlighted, wherever the keys took the selection meanwhile.
+        selected = self.state.selected if self.moving is not None else self.selected_key() or self.state.selected
+        position = max(self.list_control.getSelectedPosition(), 0)
+        kept = [key for key in self.shown if key in set(shown)]
+        if shown != self.shown:
+            if shown[:len(kept)] == kept:
+                for index in reversed(range(len(self.shown))):
+                    if self.shown[index] not in kept:
+                        self.list_control.removeItem(index)
+                self.list_control.addItems([xbmcgui.ListItem() for _ in shown[len(kept):]])
+            else:
+                self.list_control.reset()
+                self.list_control.addItems([xbmcgui.ListItem() for _ in shown])
+            self.shown = shown
+            if shown:
+                index = shown.index(selected) if selected in shown else min(position, len(shown) - 1)
+                self.list_control.selectItem(index)
+                if self.getFocusId() == DOWNLOADS_LIST:
+                    self.list_position = index
+            elif self.getFocusId() == DOWNLOADS_LIST:
+                self.focus_column()
+        elif selected in shown and shown.index(selected) != self.list_control.getSelectedPosition():
+            self.list_control.selectItem(shown.index(selected))
+        for index, key in enumerate(shown):
+            row, item = self.rows[key], self.list_control.getListItem(index)
+            unfinished = row["group"] != "finished"
+            item.setLabel(row["name"])
+            item.setArt({"poster": row["poster"]})
+            item.setProperty("position", str(rank[row["unit"]] + 1) if unfinished and row["unit"] in rank else "")
+            item.setProperty("kind", text(30305 if row["kind"] == "torrent" else 30306))
+            item.setProperty("status", text(30485) if row["unit"] == self.moving else row["status"])
+            item.setProperty("size", self.size_column(row))
+            item.setProperty("speed", rate_text(row["rate"]) if row["rate"] else "")
+            item.setProperty("left", duration_text(row["left"]) if row["left"] >= 60 else "")
+            item.setProperty("progress", str(row["progress"] or 0))
+            item.setProperty("percent", "" if row["progress"] is None else "%d%%" % row["progress"])
+            item.setProperty("state", row["state"])
+            item.setProperty("group", row["group"])
+            item.setProperty("moving", "true" if row["unit"] == self.moving else "")
+
+    @staticmethod
+    def size_column(row):
+        if not row["size"]:
+            return size_text(row["done"]) if row["done"] else ""
+        if row["group"] == "finished":
+            return size_text(row["size"])
+        return text(30185, size_text(row["done"]), size_text(row["size"]))
+
+    def selected_key(self):
+        position = self.list_control.getSelectedPosition()
+        return self.shown[position] if 0 <= position < len(self.shown) else None
+
+    def keep_selection(self):
+        """Remember the highlighted row, which stays highlighted as the list changes and when the screen opens again."""
+        key = self.selected_key()
+        if key is not None:
+            self.state.selected = key
+
+    # Focus
+
+    def focus_list(self):
+        if not self.shown:
+            return False
+        self.setFocusId(DOWNLOADS_LIST)
+        self.list_position = self.list_control.getSelectedPosition()
+        self.state.focus = DOWNLOADS_LIST
+        return True
+
+    def focus_column(self):
+        self.setFocusId(DOWNLOADS_FILTERS)
+        self.state.focus = DOWNLOADS_FILTERS
+
+    def restore_focus(self):
+        focus = self.state.focus
+        if focus == DOWNLOADS_LIST and self.focus_list():
+            return
+        if focus == DOWNLOADS_LIST:
+            focus = DOWNLOADS_MAGNET
+        self.setFocusId(focus)
+        self.state.focus = focus
+
+    # Keys
+
     def onAction(self, action):
-        if action.getId() in ACTION_BACK:
-            self.closed = True
-            self.close()
-        elif action.getId() == ACTION_CONTEXT_MENU and self.getFocusId() == DOWNLOADS_LIST:
+        action_id = action.getId()
+        focus = self.getFocusId()
+        if self.moving is not None:
+            # Moving a download: Up and Down move it, Back puts it back where it was, and any other key puts it down
+            # where it is. OK puts it down in onClick, which comes first.
+            if focus == DOWNLOADS_LIST and action_id in (ACTION_UP, ACTION_DOWN):
+                self.move_step("up" if action_id == ACTION_UP else "down")
+            elif action_id in ACTION_BACK:
+                self.end_move(keep=False)
+            elif action_id in (ACTION_LEFT, ACTION_RIGHT, ACTION_CONTEXT_MENU) or focus != DOWNLOADS_LIST:
+                self.end_move()
+            return
+        if action_id in (ACTION_LEFT, ACTION_RIGHT, ACTION_UP, ACTION_DOWN) + ACTION_BACK:
+            self.state.focus = focus
+        if focus == DOWNLOADS_LIST:
+            previous, self.list_position = self.list_position, self.list_control.getSelectedPosition()
+            self.keep_selection()
+            if action_id == ACTION_UP and self.list_position == previous:
+                # Up on the first row leads to the buttons, Left to the filters.
+                self.setFocusId(DOWNLOADS_MAGNET)
+                self.state.focus = DOWNLOADS_MAGNET
+                return
+            if action_id == ACTION_LEFT:
+                self.focus_column()
+                return
+        if action_id in ACTION_BACK:
+            if focus == DOWNLOADS_LIST:
+                self.focus_column()
+            else:
+                self.leave()
+        elif action_id == ACTION_CONTEXT_MENU and focus == DOWNLOADS_LIST:
             self.download_menu()
+        elif focus == DOWNLOADS_FILTERS and action_id in (ACTION_UP, ACTION_DOWN):
+            self.follow_filter()
+        elif focus in (DOWNLOADS_FILTERS, DOWNLOADS_ORDER, DOWNLOADS_AT_ONCE) and action_id == ACTION_RIGHT:
+            self.focus_list()
+        elif focus in DOWNLOADS_BUTTONS and action_id == ACTION_DOWN:
+            if not self.focus_list():
+                self.focus_column()
 
     def onClick(self, control_id):
-        if control_id == DOWNLOADS_MAGNET:
+        if control_id == DOWNLOADS_LIST:
+            if self.moving is not None:
+                self.end_move()
+            else:
+                self.download_menu()
+        elif control_id == DOWNLOADS_FILTERS:
+            self.follow_filter()
+            self.focus_list()
+        elif control_id == DOWNLOADS_ORDER:
+            self.choose_order()
+        elif control_id == DOWNLOADS_AT_ONCE:
+            self.change_slots()
+        elif control_id == DOWNLOADS_MAGNET:
             if self.ready():
                 self.add_link()
         elif control_id == DOWNLOADS_FILE:
@@ -3108,11 +3978,40 @@ class DownloadsWindow(xbmcgui.WindowXMLDialog):
                 self.update()
         elif control_id == DOWNLOADS_CLEAR:
             self.clear()
-        elif control_id == DOWNLOADS_CLOSE:
-            self.closed = True
-            self.close()
-        elif control_id == DOWNLOADS_LIST:
-            self.download_menu()
+
+    def follow_filter(self):
+        """Show the downloads of the highlighted filter."""
+        position = self.filter_list.getSelectedPosition()
+        if 0 <= position < len(self.filters) and self.filters[position] != self.state.filter:
+            self.state.filter = self.filters[position]
+            self.render(resort=True)
+
+    def choose_order(self):
+        keys = [key for key, _ in DOWNLOAD_ORDERS]
+        choice = xbmcgui.Dialog().select(text(30476), [text(string_id) for _, string_id in DOWNLOAD_ORDERS],
+                                         preselect=keys.index(self.state.sort))
+        # The order in use orders the list again, as the rows keep their places while it updates.
+        if choice >= 0:
+            self.state.choose_sort(keys[choice])
+            self.render(resort=True)
+
+    def change_slots(self):
+        """How many download at the same time: OK goes on to the next count, and after the last back to 1."""
+        ADDON.setSettingInt(priority.SLOTS_SETTING, downloads.slots() % priority.MAX_SLOTS + 1)
+        downloads.follow_order()
+        self.render()
+
+    def leave(self):
+        """Close the screen. It opens again on the list, when there are downloads."""
+        self.closed = True
+        if self.moving is not None:
+            self.end_move()
+        self.keep_selection()
+        if self.state.focus != DOWNLOADS_FILTERS:
+            self.state.focus = DOWNLOADS_LIST
+        self.close()
+
+    # Adding downloads
 
     def choose_folder(self):
         """Ask for the download folder and save it. Returns True when a folder was chosen."""
@@ -3124,15 +4023,20 @@ class DownloadsWindow(xbmcgui.WindowXMLDialog):
     def add(self, adder, source):
         busy(True)
         try:
-            adder(source, self.folder)
+            info_hash = adder(source, self.folder)
         except torrents.EngineError as error:
             busy(False)
             xbmcgui.Dialog().ok(TITLE, text(30173, error))
             return
         busy(False)
         notify(text(30171))
+        downloads.follow_order()
         self.update()
-        self.setFocusId(DOWNLOADS_LIST)
+        if self.focus_list() and info_hash in self.shown:
+            # The new download is highlighted.
+            self.list_control.selectItem(self.shown.index(info_hash))
+            self.list_position = self.shown.index(info_hash)
+            self.keep_selection()
 
     def add_link(self):
         link = xbmcgui.Dialog().input(text(30166)).strip()
@@ -3161,108 +4065,121 @@ class DownloadsWindow(xbmcgui.WindowXMLDialog):
             source.close()
         self.add(self.engine.add_torrent_file, data)
 
+    # Changing a download
+
     def download_menu(self):
-        position = self.list_control.getSelectedPosition()
-        if not 0 <= position < len(self.keys):
+        """Menu on a download: pause or resume it, change its turn, or take it off the list, with or without its
+        files. A download the engine has not loaded can only change its turn or be taken off the list, keeping its
+        files. An episode picked from a pack acts on that episode alone, but takes its turn with the pack."""
+        key = self.selected_key()
+        row = self.rows.get(key)
+        if row is None:
             return
-        info_hash = self.keys[position]
-        row = self.list_control.getListItem(position)
-        paused = row.getProperty("state") == "paused"
-        if info_hash.startswith("direct:"):
-            self.direct_menu(info_hash[len("direct:"):], row, paused)
+        self.keep_selection()
+        finished, held = row["group"] == "finished", key.startswith("held:")
+        options = []
+        if not finished and not held:
+            paused = row["state"] == "paused"
+            options.append((text(30175 if paused else 30174), "resume" if paused else "pause"))
+        if not finished and len(self.units) > 1:
+            place = self.units.index(row["unit"])
+            options += [(text(30482), "first")] if place > 0 else []
+            options.append((text(30484), "move"))
+            options += [(text(30483), "last")] if place < len(self.units) - 1 else []
+        options.append((text(30176), "remove"))
+        if not held:
+            options.append((text(30177), "delete"))
+        choice = xbmcgui.Dialog().contextmenu([label for label, _ in options])
+        if choice < 0:
             return
-        if info_hash.startswith("file:"):
-            self.file_menu(info_hash, row, paused)
+        action = options[choice][1]
+        if action in ("first", "last"):
+            self.save_order(priority.moved(self.units, row["unit"], action))
+            self.render(resort=self.state.sort == "priority")
             return
-        if info_hash.startswith("held:"):
-            # A download the engine has not loaded can only be taken off the list, keeping its files.
-            if xbmcgui.Dialog().contextmenu([text(30176)]) == 0:
-                try:
-                    self.forget_held(info_hash[len("held:"):])
-                except torrents.EngineError as error:
-                    xbmcgui.Dialog().ok(TITLE, text(30358, error))
-                self.update()
+        if action == "move":
+            self.start_move(row["unit"])
             return
-        choice = xbmcgui.Dialog().contextmenu([text(30175 if paused else 30174), text(30176), text(30177)])
+        if action == "delete" and not xbmcgui.Dialog().yesno(TITLE, text(30178, row["name"]), nolabel=text(30040),
+                                                             yeslabel=text(30142)):
+            return
         try:
-            if choice == 0:
-                (self.engine.resume if paused else self.engine.pause)(info_hash)
-            elif choice == 1:
-                self.engine.remove(info_hash, False)
-                self.drop_pick(info_hash)
-            elif choice == 2 and xbmcgui.Dialog().yesno(TITLE, text(30178, row.getLabel()), nolabel=text(30040),
-                                                       yeslabel=text(30142)):
-                self.engine.remove(info_hash, True)
-                self.drop_pick(info_hash)
+            self.change(key, row, action)
         except torrents.EngineError as error:
             # Torrest deletes its own files of the torrent even when the video stays, which a read-only drive refuses.
             read_only = "read-only" in str(error).lower()
             xbmcgui.Dialog().ok(TITLE, text(30359) if read_only else text(30358, error))
         self.update()
 
-
-    def file_menu(self, key, row, paused):
-        """Pause or resume a file picked from a torrent, or remove it from the list, with or without its file. The
-        other files picked from the torrent go on."""
-        _, info_hash, file_id = key.split(":")
-        file_id = int(file_id)
-        finished = row.getProperty("state") == "finished"
-        options = [] if finished else [(text(30175 if paused else 30174), "resume" if paused else "pause")]
-        options += [(text(30176), "remove"), (text(30177), "delete")]
-        choice = xbmcgui.Dialog().contextmenu([label for label, _ in options])
-        if choice < 0:
-            return
-        action = options[choice][1]
-        if action == "delete" and not xbmcgui.Dialog().yesno(TITLE, text(30178, row.getLabel()), nolabel=text(30040),
-                                                             yeslabel=text(30142)):
-            return
-        try:
+    def change(self, key, row, action):
+        """Pause, resume, remove or delete a download. Raises torrents.EngineError."""
+        if key.startswith("direct:"):
+            job_id = key[len("direct:"):]
+            downloads.request_direct(job_id, {"delete": "remove_files"}.get(action, action))
+            notify(text(30354))
+        elif key.startswith("file:"):
+            _, info_hash, file_id = key.split(":")
             if action in ("pause", "resume"):
-                self.pause_files(info_hash, [file_id], action == "pause")
+                downloads.pause_files(self.engine, info_hash, [int(file_id)], action == "pause")
             else:
-                self.forget_files(info_hash, [file_id], delete=action == "delete")
-        except torrents.EngineError as error:
-            read_only = "read-only" in str(error).lower()
-            xbmcgui.Dialog().ok(TITLE, text(30359) if read_only else text(30358, error))
-        self.update()
+                downloads.forget_files(self.engine, info_hash, [int(file_id)], self.folder, action == "delete")
+        elif key.startswith("held:"):
+            downloads.forget_held(self.engine, key[len("held:"):])
+        elif action in ("pause", "resume"):
+            downloads.pause_torrent(self.engine, key, action == "pause")
+        else:
+            downloads.remove_torrent(self.engine, key, action == "delete")
 
-    def pause_files(self, info_hash, file_ids, pause):
-        """Pause files picked from a torrent, or resume them. See downloads.pause_files."""
-        downloads.pause_files(self.engine, info_hash, file_ids, pause)
+    def save_order(self, units):
+        """Save units, the downloads in the order they download, as the order, and have the service follow it."""
+        self.order = downloads.change_order(lambda saved: priority.place(saved, units))["order"]
 
-    def forget_files(self, info_hash, file_ids, delete=False):
-        """Take files picked from a torrent off the list, deleting them when delete. See downloads.forget_files."""
-        downloads.forget_files(self.engine, info_hash, file_ids, self.folder, delete)
+    def start_move(self, unit):
+        """Move a download in the queue: Up and Down move it, in the list ordered by priority, and OK puts it down."""
+        if self.state.sort != "priority":
+            self.state.choose_sort("priority")
+        self.moving, self.pending, self.moved_from = unit, list(self.units), list(self.units)
+        self.render(resort=True)
+        self.focus_list()
 
-    def forget_held(self, info_hash):
-        """Take a download that the engine has not loaded off the list. See downloads.forget_held."""
-        downloads.forget_held(self.engine, info_hash)
+    def move_step(self, where):
+        """Move the download one place up or down, past the download before or after it in the list."""
+        shown = {self.rows[key]["unit"] for key in self.shown if key in self.rows}
+        self.pending = priority.moved(self.pending, self.moving, where, shown)
+        # Kodi moved the highlight to the next row already: rendering takes it back to the download that moves, also
+        # when it could not move further.
+        self.render(resort=True)
 
-    def drop_pick(self, info_hash):
-        downloads.drop_pick(info_hash)
+    def end_move(self, keep=True):
+        """Put the download down where it is, and save the order when it changed. Without keep, it goes back to where
+        it was."""
+        pending, before = self.pending, self.moved_from
+        self.moving, self.pending, self.moved_from = None, None, None
+        if keep and pending is not None and pending != before:
+            self.save_order(pending)
+        self.render(resort=True)
 
     def clear(self):
         """Take every download off the list, keeping their files. Downloads that have not finished stop when taken
         off, so they are kept unless asked."""
         self.update()
-        downloads = [(key, self.list_control.getListItem(index).getProperty("state") == "finished")
-                     for index, key in enumerate(self.keys)]
-        if not downloads:
+        found = [(key, row["group"] == "finished") for key, row in self.rows.items()]
+        if not found:
             notify(text(30169))
             return
-        unfinished = len([finished for _, finished in downloads if not finished])
+        unfinished = len([finished for _, finished in found if not finished])
         dialog = xbmcgui.Dialog()
         if not unfinished:
-            if not dialog.yesno(TITLE, text(30376, len(downloads)), nolabel=text(30040), yeslabel=text(30375)):
+            if not dialog.yesno(TITLE, text(30376, len(found)), nolabel=text(30040), yeslabel=text(30375)):
                 return
-            chosen = downloads
+            chosen = found
         else:
-            answer = dialog.yesnocustom(TITLE, text(30377, unfinished, len(downloads)), customlabel=text(30378),
+            answer = dialog.yesnocustom(TITLE, text(30377, unfinished, len(found)), customlabel=text(30378),
                                         nolabel=text(30040), yeslabel=text(30379))
             if answer == 2:
-                chosen = [download for download in downloads if download[1]]
+                chosen = [each for each in found if each[1]]
             elif answer == 1:
-                chosen = downloads
+                chosen = found
             else:
                 return
         failed = []
@@ -3270,24 +4187,21 @@ class DownloadsWindow(xbmcgui.WindowXMLDialog):
         picked = {}
         for key, _ in chosen:
             if key.startswith("direct:"):
-                direct.request(DIRECT_JOBS, key[len("direct:"):], "remove")
+                downloads.request_direct(key[len("direct:"):], "remove")
             elif key.startswith("file:"):
                 _, info_hash, file_id = key.split(":")
                 picked.setdefault(info_hash, []).append(int(file_id))
-            elif key.startswith("held:"):
-                try:
-                    self.forget_held(key[len("held:"):])
-                except torrents.EngineError as error:
-                    failed.append(error)
             else:
                 try:
-                    self.engine.remove(key, False)
-                    self.drop_pick(key)
+                    if key.startswith("held:"):
+                        downloads.forget_held(self.engine, key[len("held:"):])
+                    else:
+                        downloads.remove_torrent(self.engine, key)
                 except torrents.EngineError as error:
                     failed.append(error)
         for info_hash, file_ids in picked.items():
             try:
-                self.forget_files(info_hash, file_ids)
+                downloads.forget_files(self.engine, info_hash, file_ids, self.folder)
             except torrents.EngineError as error:
                 failed.append(error)
         if failed:
@@ -3296,25 +4210,9 @@ class DownloadsWindow(xbmcgui.WindowXMLDialog):
         if len(failed) < len(chosen):
             notify(text(30380, len(chosen) - len(failed)))
         self.update()
-        if not self.keys:
+        if not self.shown:
             self.setFocusId(DOWNLOADS_MAGNET)
-
-    def direct_menu(self, job_id, row, paused):
-        """Pause or resume a direct link, or remove it from the list, with or without its file."""
-        job = self.jobs.get(job_id, {})
-        finished = job.get("state") == "finished"
-        options = ([] if finished else [(text(30175 if paused or job.get("state") == "failed" else 30174),
-                                         "resume" if paused or job.get("state") == "failed" else "pause")])
-        options += [(text(30176), "remove"), (text(30177), "remove_files")]
-        choice = xbmcgui.Dialog().contextmenu([label for label, _ in options])
-        if choice < 0:
-            return
-        action = options[choice][1]
-        if action == "remove_files" and not xbmcgui.Dialog().yesno(TITLE, text(30178, row.getLabel()), nolabel=text(30040),
-                                                                   yeslabel=text(30142)):
-            return
-        direct.request(DIRECT_JOBS, job_id, action)
-        notify(text(30354))
+            self.state.focus = DOWNLOADS_MAGNET
 
 
 class RepoManager(xbmcgui.WindowXMLDialog):
@@ -3442,7 +4340,9 @@ def show_again(home):
     if home.getProperty(movies_menu.RUNNING_PROPERTY) != "open":
         return False
     if not home.getProperty(movies_menu.WINDOW_PROPERTY):
-        # Still opening, as when OK was pressed twice on its tile.
+        if stuck(home):
+            return show_stuck(home)
+        # Still opening, as when OK was pressed twice on its tile, or waiting for a dialog to close, see run.
         return True
     try:
         window_id = int(home.getProperty(movies_menu.WINDOW_PROPERTY))
@@ -3455,20 +4355,226 @@ def show_again(home):
     return True
 
 
-def run(arguments=()):
-    """Open the catalog. The argument "series" opens it on the series."""
+# Opening while a dialog is open
+
+def controls_shown():
+    """Whether a video of Easy Movie plays with its controls, a dialog that stays until the video ends."""
+    return xbmc.getCondVisibility("Window.IsActive(%s)" % controls.XML)
+
+
+def wait_free(home):
+    """Wait for no dialog to be open, as Kodi opens no window while one is, and note meanwhile that Easy Movie is still
+    opening, see stuck. False when one stays open OPEN_SECONDS, when the controls of a video of Easy Movie are open, or
+    when Kodi quits."""
+    monitor = xbmc.Monitor()
+    deadline = time.monotonic() + OPEN_SECONDS
+    while xbmc.getCondVisibility("System.HasActiveModalDialog"):
+        if controls_shown() or time.monotonic() > deadline or monitor.waitForAbort(0.1):
+            return False
+        home.setProperty(movies_menu.OPENING_PROPERTY, str(time.monotonic()))
+    return True
+
+
+def stuck(home):
+    """Whether the Easy Movie noted as opening asked Kodi for its main window long ago and it never showed. Kodi
+    refuses a window while a dialog is open, and the script then waits for it unseen, which kept every later start
+    away. Easy Movie before 1.12.0 asked without waiting for the dialog, and did not note when."""
+    try:
+        asked = float(home.getProperty(movies_menu.OPENING_PROPERTY))
+    except ValueError:
+        return True
+    return time.monotonic() - asked > STUCK_SECONDS
+
+
+def main_window_ids():
+    """The ids of the main windows of Easy Movie that Kodi has, by the XML file Kodi notes in each window."""
+    found = []
+    for window_id in PYTHON_WINDOWS:
+        try:
+            xml = xbmcgui.Window(window_id).getProperty("xmlfile")
+        except Exception:
+            # No window has that id.
+            continue
+        if os.path.basename(xml) == MAIN_XML:
+            found.append(window_id)
+    return found
+
+
+def show_stuck(home):
+    """Show the main window of an Easy Movie that is stuck opening, see stuck, once no dialog is open. Its script
+    still waits for it, and goes on as if Kodi had shown it at once. False when Kodi has no such window: the properties
+    were left by an Easy Movie that ended without clearing them, and a new one opens."""
+    found = main_window_ids()
+    if not found:
+        return False
+    if not wait_free(home):
+        xbmc.log("Easy Movie: the window of the Easy Movie that is opening was not shown, as a dialog stayed over the "
+                 "screen", xbmc.LOGINFO)
+        return True
+    xbmc.log("Easy Movie: showing the window of the Easy Movie that Kodi did not open", xbmc.LOGINFO)
+    # A later start waits for it as for any Easy Movie opening.
+    home.setProperty(movies_menu.OPENING_PROPERTY, str(time.monotonic()))
+    if xbmcgui.getCurrentWindowId() != found[0]:
+        xbmc.executebuiltin("ActivateWindow(%d)" % found[0])
+    return True
+
+
+# Screens asked for while Easy Movie is open
+
+class Stack:
+    """The windows and dialogs of Easy Movie open over its main window, the last on top, each as [window, seen], and
+    the screen asked for that waits for them to close. See modal and MainWindow.follow_request."""
+
+    def __init__(self):
+        self.opened, self.wanted = [], None
+
+
+STACK = Stack()
+
+
+def modal(window):
+    """Show a window or dialog of Easy Movie over the main window, or over another one, until it closes. It is noted
+    in STACK meanwhile, so that a screen asked for closes it first, and once it closes, the screen asked for goes on
+    from the loop of the window below. See MainWindow.follow_request."""
+    shown = [window, False]
+    STACK.opened.append(shown)
+    try:
+        window.doModal()
+    finally:
+        STACK.opened[:] = [each for each in STACK.opened if each is not shown]
+        if STACK.wanted is not None:
+            wake()
+
+
+def close_screen(window):
+    """Close a window or dialog of Easy Movie as Back does."""
+    if hasattr(window, "leave"):
+        window.leave()
+    else:
+        # Followed by the threads of some, as those of Discover addons and of the QR code.
+        window.closed = True
+        window.close()
+
+
+def wake():
+    """Have the main window of Easy Movie follow what it was asked, see ScreenMonitor."""
+    xbmc.executebuiltin("NotifyAll(%s,%s)" % (movies_menu.ADDON_ID, OPEN_MESSAGE))
+
+
+class ScreenMonitor(xbmc.Monitor):
+    """Wakes the main window when Easy Movie is asked for a screen while it is open, see run and wake. Kodi runs the
+    calls of a monitor on the thread that made it, from the loop of the window on top, between the keys of the
+    remote, so the main window makes it, and the windows open and close on their own thread. follow is what it calls."""
+
+    def onNotification(self, sender, method, data):
+        follow = getattr(self, "follow", None)
+        if follow and sender == movies_menu.ADDON_ID and method == "Other." + OPEN_MESSAGE:
+            follow()
+
+
+def take_request():
+    """The screen Easy Movie was asked for while open, taken from the home window, see run. None when there is none,
+    or when it waited too long, see REQUEST_SECONDS."""
     home = xbmcgui.Window(10000)
-    if show_again(home):
+    saved = home.getProperty(movies_menu.OPEN_PROPERTY)
+    if not saved:
+        return None
+    home.clearProperty(movies_menu.OPEN_PROPERTY)
+    try:
+        request = json.loads(saved)
+        asked = float(request.pop("time"))
+    except (ValueError, TypeError, KeyError, AttributeError):
+        return None
+    if request.get("screen") not in SCREEN_NAMES:
+        return None
+    if abs(time.time() - asked) > REQUEST_SECONDS:
+        xbmc.log("Easy Movie: %s was asked too long ago to open now" % request["screen"], xbmc.LOGINFO)
+        return None
+    return request
+
+
+def screen_request(arguments):
+    """The screen that the arguments of RunScript ask for, after the id of the add-on, or None, which opens Easy Movie
+    as it was. open_command makes them:
+
+        home | series | downloads | search[,<words>] | details,<library id or IMDb id>[,<movie or series>]
+        | sources,<IMDb id>[,<movie or series>[,<season>,<episode>]]
+
+    The library ids are those of the AI assistant, see short_id. Each argument is quoted as in a web address, so that a
+    comma or a quote in the words is not taken for the end of an argument."""
+    arguments = [unquote(argument).strip() for argument in arguments]
+    if not arguments or arguments[0] not in SCREEN_NAMES:
+        return None
+    screen, rest = arguments[0], arguments[1:]
+    request = {"screen": screen}
+    if screen == "search":
+        request["query"] = rest[0] if rest else ""
+    elif screen in ("details", "sources"):
+        if not rest or not rest[0]:
+            return None
+        request["id"] = rest[0]
+        if len(rest) > 1 and rest[1] in ("movie", "series"):
+            request["kind"] = rest[1]
+        if screen == "sources" and len(rest) > 3:
+            try:
+                request["season"], request["episode"] = int(rest[2]), int(rest[3])
+            except ValueError:
+                return None
+    return request
+
+
+def open_command(request):
+    """The command of Kodi that opens the screen of a request, see screen_request."""
+    arguments = [request["screen"]]
+    if request["screen"] == "search" and request.get("query"):
+        arguments.append(request["query"])
+    elif request["screen"] in ("details", "sources"):
+        arguments.append(request["id"])
+        if request.get("season") is not None:
+            arguments += ["series", request["season"], request["episode"]]
+        elif request.get("kind"):
+            arguments.append(request["kind"])
+    return "RunScript(%s,%s)" % (movies_menu.ADDON_ID, ",".join(quote(str(argument), safe="") for argument in arguments))
+
+
+def run(arguments=()):
+    """Open the catalog, or the screen the arguments ask for, see screen_request. When Easy Movie is already open, it
+    shows again instead, and opens the screen asked for there, see MainWindow.follow_request.
+
+    Kodi opens no window while a dialog is open, and a script whose window it refused waits for it unseen, so Easy
+    Movie first waits for the dialog to close, and gives up when it stays. While a video of Easy Movie plays with its
+    controls, which stay until it ends, it does nothing."""
+    home = xbmcgui.Window(10000)
+    request = screen_request(arguments)
+    if controls_shown():
+        xbmc.log("Easy Movie: not opened, as a video plays with its controls", xbmc.LOGINFO)
         return
+    if show_again(home):
+        if request:
+            home.setProperty(movies_menu.OPEN_PROPERTY, json.dumps(dict(request, time=time.time())))
+            wake()
+        return
+    # What was asked of an Easy Movie that ended is not for this one. From the properties set below on, a second start
+    # hands what it asks to this one, which looks for it once its main window shows.
+    home.clearProperty(movies_menu.OPEN_PROPERTY)
     # Tells the Movies menu service that Easy Movie is already on screen.
     home.setProperty(movies_menu.RUNNING_PROPERTY, "open")
-    # Sync playback to display left on by the speed of a playback whose end was missed.
-    controls.restore_leftover()
+    home.setProperty(movies_menu.OPENING_PROPERTY, str(time.monotonic()))
     try:
-        window = MainWindow("script-m3u-movies-main.xml", PATH, "default", "1080i")
-        window.start_group = "series" if "series" in arguments else None
+        if not wait_free(home):
+            xbmc.log("Easy Movie: not opened, as a dialog stayed over the screen", xbmc.LOGINFO)
+            return
+        # Sync playback to display left on by the speed of a playback whose end was missed.
+        controls.restore_leftover()
+        window = MainWindow(MAIN_XML, PATH, "default", "1080i")
+        screen = request["screen"] if request else None
+        window.start_group = "series" if screen == "series" else None
+        window.start_screen = request if screen not in (None, "home", "series") else None
+        # Kodi is asked for the window now: a later start that finds it not shown after STUCK_SECONDS shows it.
+        home.setProperty(movies_menu.OPENING_PROPERTY, str(time.monotonic()))
         window.doModal()
         del window
     finally:
-        home.clearProperty(movies_menu.RUNNING_PROPERTY)
-        home.clearProperty(movies_menu.WINDOW_PROPERTY)
+        for name in (movies_menu.RUNNING_PROPERTY, movies_menu.WINDOW_PROPERTY, movies_menu.OPEN_PROPERTY,
+                     movies_menu.OPENING_PROPERTY):
+            home.clearProperty(name)

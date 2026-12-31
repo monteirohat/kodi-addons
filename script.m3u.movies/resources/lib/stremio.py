@@ -7,6 +7,7 @@ and /stream/{type}/{id}.json for the resources it declares. A catalog that searc
 
 import json
 import re
+import unicodedata
 import urllib.parse
 import urllib.request
 
@@ -192,6 +193,68 @@ def languages(text):
     return found
 
 
+# Besides the languages, a source can be marked as having many audio tracks, two, or subtitles, as "Multi Audio",
+# "Dual Áudio" and "Legendado". These marks come after the languages.
+MARKS = ("MULTI", "DUAL", "SUBS")
+# Words of release names and of the texts of addons that give the audio of a source, as Brazilian addons write it,
+# compared without accents and case. Words that are also common in titles count only written in capitals, as release
+# names write their tags: "The.Italian.Job.2003" is not in Italian, and "Filme.2023.ITALIAN" is.
+WORDS = {"dublado": "PT-BR", "dublada": "PT-BR", "dublados": "PT-BR", "dubladas": "PT-BR", "nacional": "PT-BR",
+         "ptbr": "PT-BR", "portugues": "PT-BR", "legendado": "SUBS", "legendada": "SUBS", "legendados": "SUBS",
+         "legendadas": "SUBS", "legendas": "SUBS"}
+TAGS = {"brazilian": "PT-BR", "portuguese": "PT", "pt": "PT", "english": "EN", "ingles": "EN", "eng": "EN",
+        "spanish": "ES", "espanol": "ES", "espanhol": "ES", "castellano": "ES", "latino": "ES", "esp": "ES",
+        "french": "FR", "truefrench": "FR", "frances": "FR", "francais": "FR", "vff": "FR", "italian": "IT",
+        "italiano": "IT", "ita": "IT", "german": "DE", "deutsch": "DE", "alemao": "DE", "ger": "DE", "japanese": "JA",
+        "japones": "JA", "jpn": "JA", "jp": "JA", "korean": "KO", "coreano": "KO", "kor": "KO", "chinese": "ZH",
+        "chines": "ZH", "mandarin": "ZH", "cantonese": "ZH", "russian": "RU", "russo": "RU", "rus": "RU",
+        "hindi": "HI", "polish": "PL", "dutch": "NL", "turkish": "TR", "ukrainian": "UK", "arabic": "AR",
+        "multi": "MULTI", "dual": "DUAL", "leg": "SUBS", "subbed": "SUBS"}
+# The Brazilian sites of Torrentio, which it names after a gear, as in "⚙️ Comando".
+BRAZILIAN_SITES = ("comando", "bludv", "micoleaodublado")
+# Two words that go together, in any case, as in "PT-BR", "Dual Áudio" and "Multi Subs".
+PAIRS = {("pt", "br"): "PT-BR", ("pt", "pt"): "PT", ("dual", "audio"): "DUAL", ("multi", "audio"): "MULTI",
+         ("multi", "sub"): "SUBS", ("multi", "subs"): "SUBS", ("eng", "sub"): "SUBS", ("eng", "subs"): "SUBS"}
+
+
+def folded_word(word):
+    return "".join(char for char in unicodedata.normalize("NFKD", word) if not unicodedata.combining(char)).lower()
+
+
+def word_languages(text):
+    """Languages and marks named by the words of a text, in order and without repeats, as in ["PT-BR", "DUAL"]."""
+    words = re.findall(r"[^\W_]+", text or "")
+    folded = [folded_word(word) for word in words]
+    found = []
+    index = 0
+    while index < len(words):
+        pair = PAIRS.get(tuple(folded[index:index + 2]))
+        if pair:
+            language, index = pair, index + 2
+        else:
+            word, capitals = folded[index], sum(char.isupper() for char in words[index])
+            language = WORDS.get(word) or (TAGS.get(word) if capitals >= 2 else None)
+            index += 1
+        if language and language not in found:
+            found.append(language)
+    return found
+
+
+def source_languages(text):
+    """The languages of a source, from the flags and the words of its texts, then its marks. Torrentio shows Portuguese
+    with the flag of Portugal, so with a word that says the Portuguese is of Brazil, as Dublado or PT-BR, or the name of
+    a Brazilian site, that flag stands for Brazil."""
+    flags, words = languages(text), word_languages(text)
+    brazilian = "PT-BR" in words or any(folded_word(word) in BRAZILIAN_SITES for word in re.findall(r"[^\W_]+", text or ""))
+    if brazilian and "PT" not in words:
+        flags = ["PT-BR" if language == "PT" else language for language in flags]
+    found = []
+    for language in flags + words:
+        if language not in found:
+            found.append(language)
+    return [language for language in found if language not in MARKS] + [mark for mark in MARKS if mark in found]
+
+
 def plain(text):
     return re.sub(r"\s+", " ", SYMBOLS.sub("", text or "")).strip(" |-·")
 
@@ -201,19 +264,21 @@ def describe(stream):
     to web pages.
 
     kind is "torrent" or "url". label is the file or release name, and quality, size and seeds come from the
-    texts of the addon when it gives them."""
+    texts of the addon when it gives them. languages are the audio languages, as in ["PT-BR", "EN"], then the marks
+    MULTI, DUAL and SUBS, see source_languages."""
     text = stream.get("title") or stream.get("description") or ""
     lines = [plain(line) for line in text.split("\n")]
     lines = [line for line in lines if line]
     name_lines = [plain(line) for line in (stream.get("name") or "").split("\n")]
     hints = stream.get("behaviorHints") or {}
     seeds, size = SEEDS.search(text), SIZE.search(text)
+    filename = hints.get("filename") if isinstance(hints.get("filename"), str) else ""
     source = {
-        "label": plain(hints.get("filename")) or (lines[0] if lines else "") or " ".join(name_lines),
+        "label": plain(filename) or (lines[0] if lines else "") or " ".join(name_lines),
         "quality": " ".join(line for line in name_lines[1:] if line),
         "size": size.group(1) if size else "",
         "seeds": int(seeds.group(1)) if seeds else None,
-        "languages": languages(text + " " + (stream.get("name") or "")),
+        "languages": source_languages("\n".join((text, stream.get("name") or "", filename))),
     }
     if stream.get("infoHash"):
         trackers = [item[len("tracker:"):] for item in stream.get("sources") or [] if item.startswith("tracker:")]

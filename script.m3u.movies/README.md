@@ -12,7 +12,7 @@ Easy Movie is a Kodi add-on that shows the movies and series of your M3U lists a
 - Movie details with a large poster, genre, running time and source list, and **Play**, **Favorite** and **Remove movie** buttons.
 - Add lists from a web address, a file on the device or network, or the M3U files of a GitHub repository. No playlist configuration is required.
 - The popular, featured and new movies and series of Cinemeta, the catalog of Stremio, and its genres, with movies and series together, after the groups of your lists. Catalog titles can be kept in **Favorites**, and those that are also in your lists play from there.
-- Add Stremio addons by their address, as in Stremio, or pick them from the community list of [stremio-addons.net](https://stremio-addons.net) with the remote. Their catalogs join the groups, and their sources open in a side panel: a torrent goes to Downloads, and a direct link plays at once or downloads.
+- Add Stremio addons by their address, as in Stremio, or pick them from the community list of [stremio-addons.net](https://stremio-addons.net) with the remote. Their catalogs join the groups, and their sources open over the whole screen, with filters, an order and the flags of their languages: a torrent goes to Downloads, and a direct link plays at once or downloads.
 - The details of a movie or series that is downloaded show a green check, and so do its downloaded episodes.
 - Download torrents from magnet links, `.torrent` files or the catalog, and the direct links of the catalog, into a folder you choose, with a download list that shows progress, speed, time left and the free space of the folder.
 - Add folders with your own video files, on the SD card, a USB drive or a network share. Posters and details come from Cinemeta, and files can be renamed or deleted from the catalog.
@@ -164,7 +164,7 @@ The toolbar above the genres shows the name of the focused tool.
 | Check mark | **Check movies** tests every movie of the shown group of your lists. The tool shows the group name. Movies that do not respond can be removed all at once or one by one. The groups of the catalog are not checked. |
 | Puzzle piece | **Addons** opens the Stremio addons. See [Addons](#addons). |
 | Gear | **Settings** opens the list manager, with the settings of Easy Movie. See [Managing lists](#managing-lists). |
-| Download arrow | **Downloads** opens the torrent download manager. See [Downloads](#downloads). |
+| Download arrow | **Downloads** opens the downloads, of torrents and direct links, and the order in which they download. See [Downloads](#downloads). |
 
 ### Search
 
@@ -238,14 +238,39 @@ When the title is downloaded, a green check shows on its poster and before **Dow
 
 ### Sources
 
-When an addon that gives sources is installed, movie details have a **Sources** button, and selecting an episode of a series does the same for that episode. A panel slides in from the right with the sources of every addon, asked at the same time and listed as they answer, in the order the addons were added.
+When an addon that gives sources is installed, movie details have a **Sources** button, and selecting an episode of a series does the same for that episode. The sources open over the whole screen, with the small poster of the title at the top, its name, and its year, or the season, episode and name of an episode. The addons are asked at the same time, and their sources show as they answer, while the top says which addons are still searching. An addon that fails is named, and so is one that has not answered after 8 seconds, while its sources still join the list when they arrive. Sources that arrive do not move the selection: the selected source stays where it is on the screen.
 
-Each source shows its file or release name, and whether it is a **Torrent** or a **Direct link**, with its quality, audio languages, size, seeds and addon when the addon gives them. Addons mark languages with flags, shown as language codes, as in `EN RU` or `PT-BR`.
+Each source shows its quality, as **4K**, **1080p**, **720p** or **SD**, its file or release name, whether it is a **Torrent**, with the download icon, or a **Direct link**, with the play icon, its size, seeds and addon when the addon gives them, and the flags of its languages, read from the flags the addons put in the names and from words such as `Dublado`, `Legendado`, `Dual Audio`, `MULTI`, `PT-BR`, `ITA` or `FRENCH`:
+
+| Flag | Languages |
+| --- | --- |
+| Brazil | Portuguese (Brazil): the Brazilian flag, `PT-BR`, `Dublado`, `Nacional`, and the Portugal flag in the names of the Brazilian sites, as Comando and BluDV |
+| Portugal | Portuguese (Portugal) |
+| United Kingdom | English |
+| Spain, France, Italy, Germany, Japan, South Korea, China, Russia | Spanish, French, Italian, German, Japanese, Korean, Chinese and Russian |
+| Globe | Multi audio |
+| Two speech bubbles | Dual audio |
+| Subtitle lines | Subtitled, as `Legendado` |
+| Gray badge with the code | Any other language, as `HI` or `PL` |
+
+A source with more than four languages shows three flags and the number of the others, as `+2`.
+
+The left side has the filters, with how many sources each one has: **All sources**, then **Quality**, **Kind**, **Language** and **Addon**, each shown when the sources have more than one value of it. OK turns a filter on or off, with a check, and only one value of each group is on at a time. The filters of different groups combine, as **1080p** with **Portuguese (Brazil)**, and the counts of each group count the sources that the filters of the other groups leave, so a count is what choosing that filter shows. **All sources** turns them all off.
+
+**Order**, at the top right, chooses how the sources are listed:
+
+- **Best first**: torrents without seeds last, then by quality, then the most seeds and the largest. This is the order at first.
+- **Quality**: 4K first, the largest first within each quality.
+- **Largest first**: by size.
+- **Most seeds first**: torrents by seeds, direct links after them.
+- **Addon**: in the order the addons were added, each in the order it gave.
+
+The order chosen is kept for the next time.
 
 - **Torrent**: goes to [Downloads](#downloads), into the download folder. When it is a pack of a whole season or collection, only the chosen file is downloaded. Episodes chosen one by one from the same pack download together, each with its own row in **Downloads**. Nothing of the pack downloads until its details arrive, and then only the chosen files do, also when Easy Movie was closed meanwhile.
 - **Direct link**, with the play icon: OK offers **Watch now**, which plays it at once with the request headers the addon asks for and the [playback controls](#playback-controls), or **Download**. A download goes to [Downloads](#downloads), into the download folder, named after the title: an episode as `Series/Series S01E02.mp4`, a movie as `Movie (1999).mp4`. It continues after a lost connection and after Easy Movie closes, and shows in the catalog with the poster of its title once it ends. When the server does not answer, or the connection drops, it tries again by itself from where it stopped, five times over about 15 minutes, and shows **The connection failed, trying again** meanwhile, while the other downloads go on. A link that is gone fails at once. A live stream made of segments, as HLS, cannot be saved, and Easy Movie says so.
 
-**Left** or **Back** closes the panel. When the download folder has less free space than the torrent needs, Easy Movie names the folder, its free space and the size of the torrent, and offers **Change folder**.
+**Left** goes to the filters, **Right** comes back to the sources, and **Up** goes to **Order**. **Back** closes the sources, with the details as they were. When the download folder has less free space than the torrent needs, Easy Movie names the folder, its free space and the size of the torrent, and offers **Change folder**.
 
 ### Addons
 
@@ -283,20 +308,43 @@ Easy Movie reads the link as **Add addon** does and adds the addon. The page say
 
 ## Downloads
 
-The download icon at the end of the toolbar opens **Downloads**, the manager of torrents and of the direct links downloaded from the catalog.
+The download icon at the end of the toolbar opens **Downloads** on a screen of its own, with the torrents and the direct links downloaded from the catalog. The main screen stays as it was behind it.
 
-- **Add magnet link** asks for a magnet link or the web address of a `.torrent` file. Typing a long link with the remote is impractical, so paste it from a phone with a remote app such as Kore or Yatse while the keyboard is open.
+- **Add magnet link**, at the top, asks for a magnet link or the web address of a `.torrent` file. Typing a long link with the remote is impractical, so paste it from a phone with a remote app such as Kore or Yatse while the keyboard is open.
 - **Add .torrent file** picks a `.torrent` file, for example one copied to a USB drive.
-- **Change folder** chooses where downloads are saved. On LibreELEC, a folder on the SD card asks for confirmation first, since downloads write a lot and wear cards out. Use a USB drive or hard disk instead.
-- The list shows each download with its progress, state, speed, connections, size and time left, and updates every two seconds. When it does not fit, a scroll bar on its right shows how near its end the selection is. The header shows the total download and upload speeds, and the folder line its free space.
-- The engine pauses downloads when the folder is full. They then show **No space left in the folder** instead of paused, and resume after space is freed and they are resumed.
-- When the download folder is not available, as when its USB drive or hard disk is unplugged or failing, **Downloads** still opens, marks the folder as not available and offers **Change folder**. Adding a torrent or a direct link asks for another folder first. The downloads of that drive wait for it, shown as **Waiting for the folder**, instead of downloading into the memory of the device, and go on by themselves when it returns, with a notice.
-- Select a download, or press **Menu**, to **Pause** or **Resume** it, **Remove from the list**, or **Remove and delete files**. An episode chosen from a season pack has its own row, and these act on that episode alone. The speed of a pack shows in the header only, since its episodes download together.
+- **Change folder** chooses where downloads are saved. On LibreELEC, a folder on the SD card asks for confirmation first, since downloads write a lot and wear cards out. Use a USB drive or hard disk instead. The folder and its free space show on the right of the buttons.
 - **Clear list** takes every download off the list at once, after a confirmation, and keeps their files. When some have not finished, it asks whether to clear **Only finished** ones or **Clear all**, which stops the others.
+- Below the buttons, a line tells how many downloads there are, how many are downloading and how many are queued, and the total download and upload speeds.
+- Each download has a row with its poster, or a download icon, its place in the queue, its name, **Torrent** or **Direct link**, what it is doing, a progress bar, and the columns **Size**, **Speed**, **Left** and **%**. The heading of the column the list is ordered by is in blue. The rows update every two seconds. When the list does not fit, a scroll bar on its right shows how near its end the selection is.
+- On the left are the filters **All**, **Downloading**, **Queued**, **Paused** and **Finished**, with how many downloads each has, and **Waiting for the folder** while a download waits for its drive. **Up** and **Down** show the downloads of each.
+- Below the filters, **Order** sorts the list by **Priority**, the order in which they download, which is the first, **Name**, **Progress**, **Size**, **Date added**, newest first, **Status**, downloading first, or **Speed**, fastest first. The order is kept for the next time. A row stays where it is while the list updates, so the highlight never jumps: the list is sorted again when **Downloads** opens, when an order or filter is chosen, and when a download moves in the queue.
+- **At the same time** tells how many downloads download at once, 2 by default. **OK** changes it from 1 to 5, as does **Downloads at the same time** in the settings.
+- **OK** or **Menu** on a download opens its menu: **Pause** or **Resume**, **Download first**, **Move in the queue**, **Download last**, **Remove from the list** and **Remove and delete files**. With **Move in the queue**, the row gets a yellow frame and **Up** and **Down** move it in the queue, among the downloads shown, until **OK** puts it down. **Back** puts it back where it was. An episode chosen from a season pack has its own row: **Pause**, **Resume** and **Remove** act on that episode alone, and its place in the queue is that of its pack, since the episodes of a pack download together. A finished download has only the two **Remove** options.
+- The engine pauses downloads when the folder is full. They then show **No space left in the folder** instead of paused, and go on after space is freed.
+- When the download folder is not available, as when its USB drive or hard disk is unplugged or failing, **Downloads** still opens, marks the folder as not available and offers **Change folder**. Adding a torrent or a direct link asks for another folder first. The downloads of that drive wait for it, shown as **Waiting for the folder**, instead of downloading into the memory of the device, and go on by themselves when it returns, with a notice.
 
-Downloads keep going after the screen is closed, while Kodi runs. When Kodi starts, unfinished downloads resume. Add the download folder as a video folder to see what you downloaded in the catalog.
+| Key | On the buttons | On the left | On a download |
+| --- | --- | --- | --- |
+| **Up / Down** | **Down** moves to the downloads, or to the left side when there are none. | Move between the filters, **Order** and **At the same time**. Up on the first filter moves to the buttons. | Move between downloads. Up on the first moves to the buttons. While moving a download, move it. |
+| **Left / Right** | Move between the buttons. | **Right** moves to the downloads. | **Left** moves to the left side. |
+| **OK** | Use the button. | On a filter, move to its downloads. On **Order** and **At the same time**, change them. | Open the menu of the download, or put down the one that moves. |
+| **Menu** | | | Open the menu of the download. |
+| **Back** | Close **Downloads**. | Close **Downloads**. | Move to the left side, or put back the download that moves. |
 
-While [Easy Channel](../script.m3u.channels/README.md) is open, the torrents pause, and they go on by themselves within a few seconds of closing it. The many connections of a torrent can leave a live channel waiting for its video on a home router. A download you paused yourself stays paused, and the direct links keep downloading.
+Downloads keep going after the screen is closed, while Kodi runs. When Kodi starts, unfinished downloads resume, in the order of the queue. Add the download folder as a video folder to see what you downloaded in the catalog.
+
+### The queue
+
+Torrest, the torrent engine, has no queue that can be changed: it only pauses and resumes torrents, and libtorrent starts them in the order they were added. So Easy Movie keeps the order itself, in `priority.json`, and the background service of Easy Movie follows it, also while Easy Movie is closed:
+
+- The first downloads in the queue download, as many as **At the same time** says, and the service pauses the others, which show as **Queued**. A change of the order is followed within a second. A new download goes at the end of the queue.
+- Torrents and direct links share the queue. Direct links download one at a time, so a second one waits its turn even when there is room.
+- A download that got less than 2 MB in the last 3 minutes, as a torrent without seeds, does not hold up the others: the next one in the queue starts too, up to 3 more.
+- A download you pause stays paused until you resume it, also after Kodi restarts, and the next one takes its turn. A resumed download downloads when its turn comes. A torrent that was paused before Easy Movie kept a queue, when the service first sees it, counts as paused by you.
+- A direct link gives up its turn to one moved before it only when its server can go on from where it stopped, as most can. Otherwise it ends first, since stopping it would lose what it downloaded.
+- The queue only decides which downloads run. It does not split the speed between those that run, which the peers of each torrent and the servers decide.
+
+While [Easy Channel](../script.m3u.channels/README.md) is open, the torrents pause, and they go on by themselves within a few seconds of closing it. The many connections of a torrent can leave a live channel waiting for its video on a home router. A download you paused yourself stays paused, and the direct links keep downloading, one at a time, in the order of the queue.
 
 Torrent downloads also upload to other people while they run. The upload speed is limited in the settings. You are responsible for what you download.
 
@@ -310,14 +358,18 @@ With [Easy AI](../script.easy.ai/README.md) turned on, an AI assistant such as C
 
 | Tool | What it does |
 | --- | --- |
-| `movies_downloads` | Lists the downloads as **Downloads** shows them, with their state and progress, and the free space of the folder. |
+| `movies_downloads` | Lists the downloads as **Downloads** shows them, with their state, progress and place in the queue, and the free space of the folder. |
 | `movies_search` | Searches your lists and folders, and the catalog of Cinemeta. |
 | `movies_details` | The details of a movie or series, with its episodes, how far each was watched and which are on the device. |
-| `movies_sources` | Asks your addons for the sources of a movie or of one episode. |
+| `movies_sources` | Asks your addons for the sources of a movie or of one episode, all at once, and answers after 8 seconds at most with those that answered, naming the addons that did not. |
 | `movies_download` | Downloads a source, or a magnet link, into the download folder, as **Downloads** does. |
-| `movies_pause_download` | Pauses or resumes a download. |
+| `movies_pause_download` | Pauses or resumes a download. A resumed one downloads when its turn comes. |
+| `movies_move_download` | Moves a download in the queue: first, last, or one place up or down. |
 | `movies_remove_download` | Takes a download off the list, keeping its files. One that has not finished stops, so the assistant asks you first. |
 | `movies_play` | Plays a movie or an episode where it stopped, the next episode of a series, or a direct link of the sources, with the progress, subtitles and controls of Easy Movie. |
+| `movies_open` | Opens a screen of Easy Movie on the TV, for you to use with the remote: the catalog, the series, **Downloads**, **Search** with the words asked, or the details or sources of a title. |
+
+`movies_open` answers at once, before the screen shows. When Easy Movie is already open, what is over its main screen closes first, as the details or another screen, and the screen asked for opens over the main screen, so **Back** returns to it. It never stops what plays: while a video plays with the playback controls of Easy Movie, Kodi opens no screen over them, and the assistant says so instead. A screen asked for while Easy Movie waits on a dialog, as the keyboard or a list to choose from, opens when that dialog closes, if it closes within 30 seconds.
 
 The assistant gets names, short ids and the names of the addons, never the addresses of your lists, addons or sources, which may hold passwords. It cannot delete files, and it does not take a direct link off the list before its end, since that discards what was downloaded. It uses the download folder chosen in **Downloads**: choose one there first. The tools are declared in `resources/mcp.json`, and answered by `resources/lib/assistant.py`.
 
@@ -364,6 +416,7 @@ Turn off **Open Easy Movie from the Movies menu** or **Open Easy Movie from the 
 | Download folder | Not set | Folder for torrent downloads. **Downloads** asks for it the first time. |
 | Upload limit (KB/s, 0 for no limit) | 200 | Maximum upload speed of torrent downloads. |
 | Resume downloads when Kodi starts | On | Start the torrent engine with Kodi when there are unfinished downloads. |
+| Downloads at the same time | 2 | How many downloads download at once, from 1 to 5. The others wait their turn in the queue. Also changed in **Downloads**. |
 | Update lists every (hours) | 12 | Web lists are downloaded again after this interval. The saved copy is used when the provider is offline. |
 | Check timeout (seconds) | 8 | Advanced. Time to wait for each stream during a check. |
 | Movies checked at the same time | 10 | Advanced. Parallel requests during **Check movies**. |
@@ -391,9 +444,12 @@ Easy Movie stores its data in Kodi's add-on data folder, `userdata/addon_data/sc
 | `metadata.json` | Cinemeta details of the movies and series of video folders. |
 | `watchlist.json` | Catalog titles added to **Favorites**. |
 | `picks.json` | The files chosen from torrents of season packs, by torrent. |
+| `priority.json` | The order in which the downloads download, and the torrents you paused. |
+| `downloads.json` | The order of the list of **Downloads**. |
 | `addons.json` | Stremio addons added in **Addons**, with their addresses and manifests. |
 | `community.json` | The addons of stremio-addons.net shown in **Discover addons**, saved for a day. |
 | `searches.json` | The last search and the last 10 searches. |
+| `sources.json` | The order of the sources chosen last. |
 | `assistant-sources.json` | The sources listed for the AI assistant in the last hours, so it can download or play one of them. |
 | `torrest/` | The torrent engine, its settings, log and saved downloads. |
 | `subtitles/` | Subtitles downloaded from OpenSubtitles for the movie playing. |
@@ -406,6 +462,7 @@ Easy Movie connects only to the addresses of your lists, streams and posters, to
 - A check confirms that a stream server answers, not that the movie plays. Movies that pass a check can still fail, and are then offered for removal after playback.
 - Series are recognized by episode codes in the names. Episodes without a code are shown as movies.
 - Kodi's own dialogs, such as confirmations, selection lists and the keyboard, use the style of the current skin.
+- Kodi opens no window while a dialog is on the screen. Easy Movie started then, as from its tile or by the AI assistant, opens once the dialog closes, or not at all when it stays open for 30 seconds. While a video of Easy Movie plays, its playback controls are such a dialog, and starting Easy Movie does nothing.
 - The catalog shows catalogs of movies, series and anime. Catalogs of live TV and catalogs that need a search or a genre are left out of the groups. **Search** asks an addon with one search catalog of each type, and shows the first page of what each source finds.
 - A title of the catalog that is also in your lists shows twice in a search, as the movie or series of your lists and as the title of the catalog, whose details offer **Play** from your lists.
 - Direct links from addons play without saving progress, and their titles are not marked as watched.
@@ -421,20 +478,24 @@ The catalog comes with Cinemeta only, which gives posters and details, not video
 
 ## Development
 
-Easy Movie shares its design and most of its code with Easy Channel. Each add-on keeps its own copy, as the repository conventions ask for self-contained add-ons. `m3u.py`, `probe.py`, `github.py` and `storage.py` are the same modules, with the defaults and the `#EXTINF` duration that movies need. `watcher.py` also records progress, and `series.py` is specific to Easy Movie. `series.py`, `folders.py`, `cinemeta.py`, `stremio.py`, `search.py`, `community.py`, `phonelink.py`, `subtitles.py` and `torrents.py` do not import Kodi modules and can be tested with a regular Python 3 interpreter.
+Easy Movie shares its design and most of its code with Easy Channel. Each add-on keeps its own copy, as the repository conventions ask for self-contained add-ons. `m3u.py`, `probe.py`, `github.py` and `storage.py` are the same modules, with the defaults and the `#EXTINF` duration that movies need. `watcher.py` also records progress, and `series.py` is specific to Easy Movie. `series.py`, `folders.py`, `cinemeta.py`, `stremio.py`, `search.py`, `sourcelist.py`, `community.py`, `phonelink.py`, `subtitles.py`, `torrents.py`, `priority.py`, `direct.py` and `drives.py` do not import Kodi modules and can be tested with a regular Python 3 interpreter.
 
 | Path | Purpose |
 | --- | --- |
-| `default.py` | Opens the main window, or answers the AI assistant of Easy AI when called with `mcp`. |
+| `default.py` | Opens the main window, or one of its screens when called with `home`, `series`, `downloads`, `search`, `details` or `sources` and their arguments, as the AI assistant does, or answers the AI assistant of Easy AI when called with `mcp`. When Easy Movie is already open, the screen asked for opens in it. |
 | `service.py` | Background service for the Movies and TV shows menus, the torrent engine, the files chosen from packs and the direct links. |
-| `resources/lib/gui.py` | Main window with the groups of the lists and the catalogs, the search screen, movie and series details, the details of catalog titles, sources, addons, downloads, list manager and repository manager. |
+| `resources/lib/gui.py` | Main window with the groups of the lists and the catalogs, the search screen, movie and series details, the details of catalog titles, sources, addons, the Downloads screen, list manager and repository manager. |
 | `resources/lib/search.py` | The search: the titles of the lists that match, the results of each source with the filters and their counts, and the recent searches. |
-| `resources/lib/downloads.py` | Adding, pausing, resuming and removing downloads, shared by **Downloads** and the AI assistant. |
+| `resources/lib/sourcelist.py` | The sources of a title: what each addon answered, the quality, kind and languages of each source, the filters with their counts, and the orders. |
+| `resources/lib/downloads.py` | Adding, pausing, resuming, removing and moving downloads, shared by **Downloads** and the AI assistant. |
+| `resources/lib/priority.py` | The queue of the downloads: their order, how many download at the same time, and what the background service pauses and resumes to follow it. |
+| `resources/lib/direct.py` | The direct links: their files, and the service that downloads them one at a time, in the order of the queue. |
+| `resources/lib/drives.py` | Whether a download folder can take files now, and its free space. |
 | `resources/lib/assistant.py` | The tools of the AI assistant of Easy AI, declared in `resources/mcp.json`. |
 | `resources/lib/series.py` | Episode recognition and grouping into series. |
 | `resources/lib/folders.py` | Video folders: finds the videos and describes them as an M3U list. |
 | `resources/lib/cinemeta.py` | Cinemeta catalogs, search, details and episodes. |
-| `resources/lib/stremio.py` | Stremio addons: manifests, catalogs and their searches, details and sources. |
+| `resources/lib/stremio.py` | Stremio addons: manifests, catalogs and their searches, details, and sources with their languages. |
 | `resources/lib/community.py` | The addons of stremio-addons.net for **Discover addons**: the pages of its API, what each addon gives, and the saved list. |
 | `resources/lib/phonelink.py` | The page of the phone for **Configure on the phone**, its server and its QR code. |
 | `resources/lib/qrcodegen.py` | QR codes, by [Project Nayuki](https://www.nayuki.io/page/qr-code-generator-library) under the MIT License, the same copy as in Easy AI. |
@@ -447,7 +508,7 @@ Easy Movie shares its design and most of its code with Easy Channel. Each add-on
 | `resources/lib/probe.py` | Stream checks. |
 | `resources/lib/github.py` | GitHub repository search. |
 | `resources/lib/storage.py` | Lists, cache, favorites and the catalog titles of Favorites, removed movies, progress, Cinemeta details and addons. |
-| `resources/lib/movies_menu.py` | Movies and TV shows menu service, which also turns off Sync playback to display when the speed button left it on. |
+| `resources/lib/movies_menu.py` | Movies and TV shows menu service, which also runs the torrent engine and the direct links, follows the queue of the downloads, and turns off Sync playback to display when the speed button left it on. |
 | `resources/skins/default/` | Window layouts and textures. |
 
 Toolbar tools are declared in `TOOLS` in `resources/lib/gui.py`.
@@ -455,6 +516,8 @@ Toolbar tools are declared in `TOOLS` in `resources/lib/gui.py`.
 The window layouts are generated by `tools/generate_m3u_movies_skin.py` in the repository root, which reuses the palette, toolbar, genres and managers of `tools/generate_m3u_channels_skin.py`. A palette change in the Easy Channel generator applies to both add-ons after running both scripts.
 
 The icon, fanart, header symbol and poster placeholder are drawn by `tools/generate_easy_movie_art.py`, with the colors and shapes of Easy Channel's artwork, which also copies the next episode icon of Easy Music. It needs Pillow and the [Inter](https://rsms.me/inter/) font, released under the SIL Open Font License. Pass the folder that holds `Inter-Bold.ttf` and `Inter-Medium.ttf` as its argument.
+
+The flags of the languages of the sources, in `resources/skins/default/media/flag-*.png`, are drawn by `tools/generate_easy_movie_flags.py`, simplified so they read at the size of a row. It needs Pillow.
 
 ## License
 

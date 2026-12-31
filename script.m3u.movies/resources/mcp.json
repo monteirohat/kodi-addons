@@ -4,11 +4,11 @@
   {
    "name": "movies_downloads",
    "title": "Downloads",
-   "description": "List the downloads of Easy Movie, as its Downloads window shows them: each with its id, name, state (downloading, paused, finished, metadata, checking), progress in percent and a status line. Also tells the download folder and its free space.",
+   "description": "List the downloads of Easy Movie, as its Downloads window shows them: each with its id, name, state (downloading, queued, paused, finished, metadata, checking), progress in percent, a status line and, while it has not finished, its position in the order in which they download. The first ones in the order download at the same time, as many as the setting Downloads at the same time says, and the others are queued until their turn. Also tells the download folder and its free space.",
    "inputSchema": {
     "type": "object",
     "properties": {
-     "state": {"type": "string", "enum": ["downloading", "paused", "finished", "metadata", "checking"], "description": "Only the downloads in this state."}
+     "state": {"type": "string", "enum": ["downloading", "queued", "paused", "finished", "metadata", "checking"], "description": "Only the downloads in this state."}
     },
     "additionalProperties": false
    },
@@ -87,7 +87,7 @@
   {
    "name": "movies_pause_download",
    "title": "Pause or resume a download",
-   "description": "Pause a download of Easy Movie, or resume it with pause false. The id comes from movies_downloads.",
+   "description": "Pause a download of Easy Movie, or resume it with pause false. A paused download stays paused until resumed; a resumed one downloads when its turn comes in the order, see movies_move_download. The id comes from movies_downloads.",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -117,6 +117,21 @@
    "timeout": 30
   },
   {
+   "name": "movies_move_download",
+   "title": "Change the turn of a download",
+   "description": "Change when a download of Easy Movie downloads, in the order in which they download: first, last, or one place up or down. The id comes from movies_downloads. Returns its new position, and how many download at the same time.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "id": {"type": "string", "minLength": 1, "maxLength": 100},
+     "where": {"type": "string", "enum": ["first", "last", "up", "down"], "default": "first"}
+    },
+    "required": ["id"],
+    "additionalProperties": false
+   },
+   "timeout": 30
+  },
+  {
    "name": "movies_play",
    "title": "Play",
    "description": "Play on the TV, as Easy Movie does: a movie or episode of the library by its id (where it stopped, unless from_start), a series of the library (the episode to continue with), a title of the catalog that is in the library by its IMDb id, or a direct link listed by movies_sources. It replaces what is playing.",
@@ -130,6 +145,26 @@
     "additionalProperties": false
    },
    "timeout": 40
+  },
+  {
+   "name": "movies_open",
+   "title": "Open a screen",
+   "description": "Open a screen of Easy Movie on the TV, for the person to see and use with the remote: home (the catalog), series (the catalog on the series), downloads, search (already searching query, when given, or as it was left), details (of a movie or series, by its library id or IMDb id) or sources (of a movie, or of one episode with season and episode, by its IMDb id). It only opens the screen, and answers at once, before it shows: to read or change data, use movies_downloads, movies_search, movies_details, movies_sources and the others. When Easy Movie is open, what is over its main screen closes first, and Back from the screen opened returns to the main screen. It never stops what plays: Kodi shows the screen over the video as it does, but cannot while a video plays with its controls on the screen, and then it says so.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "screen": {"type": "string", "enum": ["home", "series", "downloads", "search", "details", "sources"]},
+     "query": {"type": "string", "maxLength": 200, "description": "For search: a title, or part of it, to search."},
+     "id": {"type": "string", "minLength": 1, "maxLength": 64, "description": "For details: library id, or IMDb id as tt0133093. For sources: IMDb id."},
+     "kind": {"type": "string", "enum": ["movie", "series"], "description": "For an IMDb id, whether it is a movie or a series, when known."},
+     "season": {"type": "integer", "minimum": 0, "maximum": 999, "description": "For the sources of an episode."},
+     "episode": {"type": "integer", "minimum": 0, "maximum": 9999, "description": "For the sources of an episode."}
+    },
+    "required": ["screen"],
+    "additionalProperties": false
+   },
+   "annotations": {"idempotentHint": true, "openWorldHint": true},
+   "timeout": 30
   }
  ]
 }

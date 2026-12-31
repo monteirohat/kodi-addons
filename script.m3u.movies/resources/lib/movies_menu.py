@@ -2,8 +2,9 @@
 
 It also runs the torrent engine: unfinished downloads resume when Kodi starts, and the engine stops with Kodi. When the
 drive of a download folder goes away, the downloads there wait for it, and go on when it returns. It keeps the files
-picked from torrents, as episodes of a season pack, downloading alone once their metadata arrives. And it downloads the
-direct links of the catalog, so they go on after Easy Movie closes.
+picked from torrents, as episodes of a season pack, downloading alone once their metadata arrives. It downloads the
+direct links of the catalog, so they go on after Easy Movie closes. And it follows the order of the downloads: the first
+ones download, as many at the same time as the setting says, and the others wait their turn, see priority.py.
 
 While Easy Channel is open, the torrents pause, since their many connections can leave a live channel waiting for its
 video on a home router. They go on when it closes. And it turns off Sync playback to display when the speed button of
@@ -19,13 +20,18 @@ import xbmcaddon
 import xbmcgui
 import xbmcvfs
 
-from resources.lib import direct, drives, torrents
+from resources.lib import direct, drives, priority, torrents
 
 
 ADDON_ID = "script.m3u.movies"
 RUNNING_PROPERTY = ADDON_ID + ".running"
 # The id of the full window of Easy Movie that is on top, so a second start shows it again rather than opening another.
 WINDOW_PROPERTY = ADDON_ID + ".window"
+# The screen a second start asks Easy Movie to open while it is open, as for the AI assistant. See gui.run.
+OPEN_PROPERTY = ADDON_ID + ".open"
+# When Easy Movie, opening, last waited for a dialog to close or asked Kodi for its main window, by time.monotonic, so a
+# second start tells one still opening from one whose window Kodi never showed. See gui.show_again.
+OPENING_PROPERTY = ADDON_ID + ".opening"
 # Estuary's main menu is container 9000. Its Movies and TV shows entries have the ids movies and tvshows.
 MENU_ENTRY = "Container(9000).ListItem.Property(id)"
 # With an empty library, these entries open the video sources. Kodi's own library is left alone.
@@ -89,17 +95,42 @@ def pause_for_tv(engine, pause):
         engine.pause_all(pause)
 
 
-def downloads():
+def slots(addon):
+    """How many downloads download at the same time, from the settings."""
+    return min(max(addon.getSettingInt(priority.SLOTS_SETTING), priority.MIN_SLOTS), priority.MAX_SLOTS)
+
+
+def engine_settings(addon):
+    """Torrest settings from the add-on settings, as downloads.engine_settings gives them."""
+    return {"max_upload_rate": max(addon.getSettingInt("upload_limit"), 0) * 1024,
+            "active_downloads_limit": slots(addon) + priority.SLOW_EXTRA}
+
+
+def follow_order(queue, engine, running, watching_tv):
+    """Pause and resume the torrents by the order of the downloads, and choose the direct link whose turn it is. While
+    Easy Channel holds the torrents, they are left as they are."""
+    addon = xbmcaddon.Addon(ADDON_ID)
+    folder = addon.getSetting("download_folder")
+    free = drives.free_space(folder) if folder and drives.available(folder) else None
+    try:
+        queue.step(engine, running, slots(addon), free, all_paused=watching_tv)
+    except torrents.EngineError as error:
+        xbmc.log("Easy Movie: could not follow the order of the downloads: %s" % error, xbmc.LOGINFO)
+
+
+def downloads(queue):
     """Run the torrent engine along with Kodi.
 
     Unfinished downloads resume when Kodi starts. When the drive of a download folder goes away, the engine starts
     again without the downloads there, which Torrest would otherwise go on with in the memory of the device, and when it
     returns, again with them. Easy Movie may have started the engine on another folder meanwhile. The files picked from
-    torrents download alone as their metadata arrives, after Easy Movie closed. See torrents.read_picks."""
+    torrents download alone as their metadata arrives, after Easy Movie closed. See torrents.read_picks. The order of the
+    downloads is followed at each check, and at once when Easy Movie asks for it with QUEUE_PROPERTY."""
     addon = xbmcaddon.Addon(ADDON_ID)
     picks_path = os.path.join(xbmcvfs.translatePath(addon.getAddonInfo("profile")), "picks.json")
     engine = downloads_engine()
     monitor = xbmc.Monitor()
+    home = xbmcgui.Window(10000)
     # The engine should run as soon as the download folder can take files.
     wanted = addon.getSettingBool("resume_downloads") and bool(engine.saved(engine.torrents_path) or engine.held())
     # Downloads whose files could not be moved, which do not start the engine again.
@@ -109,6 +140,7 @@ def downloads():
     checks = 0
     while not monitor.abortRequested():
         watching_tv = tv_open()
+        asked = home.getProperty(priority.QUEUE_PROPERTY)
         try:
             running = engine.running()
             if running:
@@ -133,7 +165,7 @@ def downloads():
                 else:
                     wanted = False
                     try:
-                        engine.start(folder, {"max_upload_rate": max(addon.getSettingInt("upload_limit"), 0) * 1024})
+                        engine.start(folder, engine_settings(addon))
                     except torrents.FolderUnavailable:
                         wanted = True
                     except torrents.EngineError as error:
@@ -149,12 +181,13 @@ def downloads():
                 pause_for_tv(engine, watching_tv)
             if running and checks % PICKS_EVERY == 0:
                 apply_picks(engine, picks_path)
+            follow_order(queue, engine, running, watching_tv)
         except Exception as error:
             xbmc.log("Easy Movie: downloads check failed: %s" % error, xbmc.LOGWARNING)
         checks += 1
-        # Easy Channel opening or closing is acted on within a second, not at the next check.
+        # Easy Channel opening or closing, and a change of the order, are acted on within a second, not at the next check.
         waited = 0
-        while waited < CHECK_SECONDS and tv_open() == watching_tv:
+        while waited < CHECK_SECONDS and tv_open() == watching_tv and home.getProperty(priority.QUEUE_PROPERTY) == asked:
             if monitor.waitForAbort(1):
                 return
             waited += 1
@@ -169,11 +202,12 @@ def apply_picks(engine, path):
             xbmc.log("Easy Movie: could not apply the files picked from %s: %s" % (info_hash, error), xbmc.LOGWARNING)
 
 
-def direct_downloads():
-    """Download the queued direct links, one at a time, until Kodi quits."""
+def direct_downloads(queue):
+    """Download the queued direct links, one at a time, each when its turn comes in the order, until Kodi quits."""
     addon = xbmcaddon.Addon(ADDON_ID)
     monitor = xbmc.Monitor()
-    runner = direct.Runner(os.path.join(xbmcvfs.translatePath(addon.getAddonInfo("profile")), "direct"), monitor.abortRequested)
+    runner = direct.Runner(os.path.join(xbmcvfs.translatePath(addon.getAddonInfo("profile")), "direct"), monitor.abortRequested,
+                           queue.chosen)
     while not monitor.abortRequested():
         try:
             busy = runner.step()
@@ -199,8 +233,11 @@ def sync_display():
 
 
 def run():
-    threading.Thread(target=downloads, daemon=True).start()
-    threading.Thread(target=direct_downloads, daemon=True).start()
+    profile = xbmcvfs.translatePath(xbmcaddon.Addon(ADDON_ID).getAddonInfo("profile"))
+    # Shared by the threads of the torrents and of the direct links, which take turns in the same order.
+    queue = priority.Queue(os.path.join(profile, "priority.json"), os.path.join(profile, "direct"))
+    threading.Thread(target=downloads, args=(queue,), daemon=True).start()
+    threading.Thread(target=direct_downloads, args=(queue,), daemon=True).start()
     threading.Thread(target=sync_display, daemon=True).start()
     try:
         watch_menu()

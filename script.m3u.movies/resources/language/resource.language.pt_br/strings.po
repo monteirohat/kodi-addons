@@ -977,10 +977,6 @@ msgctxt "#30310"
 msgid "No addon with sources is installed for this title. Add one in Addons, next to the Movies and Series tabs."
 msgstr "Nenhum addon com fontes para este título. Adicione um em Addons, ao lado das abas Filmes e Séries."
 
-msgctxt "#30311"
-msgid "OK: download the torrent or play the link  ·  Left: back"
-msgstr "OK: baixar o torrent ou assistir o link  ·  Esquerda: voltar"
-
 msgctxt "#30312"
 msgid "No space left in the folder"
 msgstr "Sem espaço na pasta"
@@ -1106,7 +1102,7 @@ msgid "Download"
 msgstr "Baixar"
 
 msgctxt "#30351"
-msgid "Waiting"
+msgid "Queued"
 msgstr "Na fila"
 
 msgctxt "#30352"
@@ -1504,3 +1500,251 @@ msgstr "Direita: resultados  ·  Voltar: fechar"
 msgctxt "#30457"
 msgid "OK: type a title  ·  Back: close"
 msgstr "OK: digitar um título  ·  Voltar: fechar"
+
+msgctxt "#30461"
+msgid "All"
+msgstr "Todos"
+
+msgctxt "#30464"
+msgid "Paused"
+msgstr "Pausados"
+
+msgctxt "#30465"
+msgid "Finished"
+msgstr "Concluídos"
+
+msgctxt "#30466"
+msgid "Waiting for the folder"
+msgstr "Aguardando a pasta"
+
+msgctxt "#30467"
+msgid "Order"
+msgstr "Ordem"
+
+msgctxt "#30468"
+msgid "Priority"
+msgstr "Prioridade"
+
+msgctxt "#30469"
+msgid "Name"
+msgstr "Nome"
+
+msgctxt "#30470"
+msgid "Progress"
+msgstr "Progresso"
+
+msgctxt "#30471"
+msgid "Size"
+msgstr "Tamanho"
+
+msgctxt "#30472"
+msgid "Date added"
+msgstr "Data de adição"
+
+msgctxt "#30473"
+msgid "Status"
+msgstr "Situação"
+
+msgctxt "#30474"
+msgid "Speed"
+msgstr "Velocidade"
+
+msgctxt "#30475"
+msgid "At the same time"
+msgstr "Ao mesmo tempo"
+
+msgctxt "#30476"
+msgid "Order the downloads by"
+msgstr "Ordenar os downloads por"
+
+msgctxt "#30477"
+msgid "Left"
+msgstr "Restante"
+
+msgctxt "#30478"
+msgid "{0} downloads"
+msgstr "{0} downloads"
+
+msgctxt "#30479"
+msgid "1 download"
+msgstr "1 download"
+
+msgctxt "#30480"
+msgid "{0} downloading"
+msgstr "{0} baixando"
+
+msgctxt "#30481"
+msgid "{0} queued"
+msgstr "{0} na fila"
+
+msgctxt "#30482"
+msgid "Download first"
+msgstr "Baixar primeiro"
+
+msgctxt "#30483"
+msgid "Download last"
+msgstr "Baixar por último"
+
+msgctxt "#30484"
+msgid "Move in the queue"
+msgstr "Mover na fila"
+
+msgctxt "#30485"
+msgid "Moving in the queue"
+msgstr "Movendo na fila"
+
+msgctxt "#30486"
+msgid "OK or Menu: pause, change the turn or remove  ·  Back: filters"
+msgstr "OK ou Menu: pausar, mudar a vez ou remover  ·  Voltar: filtros"
+
+msgctxt "#30487"
+msgid "Up and Down: show only some downloads  ·  Right: the list  ·  Back: close"
+msgstr "Cima e Baixo: mostrar só alguns downloads  ·  Direita: a lista  ·  Voltar: fechar"
+
+msgctxt "#30488"
+msgid "No downloads here. Choose All on the left."
+msgstr "Nenhum download aqui. Escolha Todos à esquerda."
+
+msgctxt "#30489"
+msgid "Downloads at the same time"
+msgstr "Downloads ao mesmo tempo"
+
+msgctxt "#30490"
+msgid "OK: order the list by priority, name, progress, size, date added, status or speed"
+msgstr "OK: ordenar a lista por prioridade, nome, progresso, tamanho, data de adição, situação ou velocidade"
+
+msgctxt "#30491"
+msgid "OK: how many download at the same time. The others wait their turn."
+msgstr "OK: quantos baixam ao mesmo tempo. Os outros aguardam a vez."
+
+msgctxt "#30492"
+msgid "Up and Down: move the download  ·  OK: done  ·  Back: cancel"
+msgstr "Cima e Baixo: mover o download  ·  OK: pronto  ·  Voltar: cancelar"
+
+msgctxt "#30700"
+msgid "Order: {0}"
+msgstr "Ordem: {0}"
+
+msgctxt "#30701"
+msgid "Best first"
+msgstr "Melhores primeiro"
+
+msgctxt "#30702"
+msgid "Quality"
+msgstr "Qualidade"
+
+msgctxt "#30703"
+msgid "Largest first"
+msgstr "Maiores primeiro"
+
+msgctxt "#30704"
+msgid "Most seeds first"
+msgstr "Mais seeds primeiro"
+
+msgctxt "#30705"
+msgid "Addon"
+msgstr "Addon"
+
+msgctxt "#30706"
+msgid "Kind"
+msgstr "Tipo"
+
+msgctxt "#30707"
+msgid "Language"
+msgstr "Idioma"
+
+msgctxt "#30708"
+msgid "All sources"
+msgstr "Todas as fontes"
+
+msgctxt "#30709"
+msgid "Not given"
+msgstr "Não informada"
+
+msgctxt "#30710"
+msgid "Not given"
+msgstr "Não informado"
+
+msgctxt "#30711"
+msgid "Portuguese (Brazil)"
+msgstr "Português (Brasil)"
+
+msgctxt "#30712"
+msgid "Portuguese (Portugal)"
+msgstr "Português (Portugal)"
+
+msgctxt "#30713"
+msgid "English"
+msgstr "Inglês"
+
+msgctxt "#30714"
+msgid "Spanish"
+msgstr "Espanhol"
+
+msgctxt "#30715"
+msgid "French"
+msgstr "Francês"
+
+msgctxt "#30716"
+msgid "Italian"
+msgstr "Italiano"
+
+msgctxt "#30717"
+msgid "German"
+msgstr "Alemão"
+
+msgctxt "#30718"
+msgid "Japanese"
+msgstr "Japonês"
+
+msgctxt "#30719"
+msgid "Korean"
+msgstr "Coreano"
+
+msgctxt "#30720"
+msgid "Chinese"
+msgstr "Chinês"
+
+msgctxt "#30721"
+msgid "Russian"
+msgstr "Russo"
+
+msgctxt "#30722"
+msgid "Multi audio"
+msgstr "Vários áudios"
+
+msgctxt "#30723"
+msgid "Dual audio"
+msgstr "Dual áudio"
+
+msgctxt "#30724"
+msgid "Subtitled"
+msgstr "Legendado"
+
+msgctxt "#30725"
+msgid "{0} of {1} sources"
+msgstr "{0} de {1} fontes"
+
+msgctxt "#30726"
+msgid "Still waiting for {0}"
+msgstr "Ainda esperando {0}"
+
+msgctxt "#30727"
+msgid "Order of the sources"
+msgstr "Ordem das fontes"
+
+msgctxt "#30728"
+msgid "OK: download or play  ·  Left: filters  ·  Back: close"
+msgstr "OK: baixar ou assistir  ·  Esquerda: filtros  ·  Voltar: fechar"
+
+msgctxt "#30729"
+msgid "OK: turn the filter on or off  ·  Right: sources  ·  Back: close"
+msgstr "OK: liga ou desliga o filtro  ·  Direita: fontes  ·  Voltar: fechar"
+
+msgctxt "#30730"
+msgid "OK: change the order  ·  Back: close"
+msgstr "OK: mudar a ordem  ·  Voltar: fechar"
+
+msgctxt "#30731"
+msgid "No source has all of these filters. Turn one off on the left, or choose All sources."
+msgstr "Nenhuma fonte tem todos estes filtros. Desligue um à esquerda, ou escolha Todas as fontes."
