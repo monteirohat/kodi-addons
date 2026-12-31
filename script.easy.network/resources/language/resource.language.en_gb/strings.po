@@ -1,0 +1,388 @@
+# Easy Network language file
+msgid ""
+msgstr ""
+"Language: en_GB\n"
+
+msgctxt "#30000"
+msgid "Easy Network"
+msgstr ""
+
+msgctxt "#30001"
+msgid "All"
+msgstr ""
+
+msgctxt "#30002"
+msgid "Online"
+msgstr ""
+
+msgctxt "#30003"
+msgid "New"
+msgstr ""
+
+msgctxt "#30004"
+msgid "Offline"
+msgstr ""
+
+msgctxt "#30005"
+msgid "All devices"
+msgstr ""
+
+msgctxt "#30006"
+msgid "Devices online"
+msgstr ""
+
+msgctxt "#30007"
+msgid "New devices"
+msgstr ""
+
+msgctxt "#30008"
+msgid "Devices offline"
+msgstr ""
+
+msgctxt "#30010"
+msgid "Your network"
+msgstr ""
+
+msgctxt "#30011"
+msgid "This device"
+msgstr ""
+
+msgctxt "#30012"
+msgid "Router"
+msgstr ""
+
+msgctxt "#30013"
+msgid "Last search"
+msgstr ""
+
+msgctxt "#30014"
+msgid "Searching… {0}%"
+msgstr ""
+
+msgctxt "#30015"
+msgid "Not yet"
+msgstr ""
+
+msgctxt "#30020"
+msgid "Search again"
+msgstr ""
+
+msgctxt "#30021"
+msgid "Searching…"
+msgstr ""
+
+msgctxt "#30022"
+msgid "Mark all as known"
+msgstr ""
+
+msgctxt "#30023"
+msgid "Mark the {0} new devices as known? They stop showing as NEW."
+msgstr ""
+
+msgctxt "#30024"
+msgid "Cancel"
+msgstr ""
+
+msgctxt "#30025"
+msgid "{0} online"
+msgstr ""
+
+msgctxt "#30026"
+msgid "1 new"
+msgstr ""
+
+msgctxt "#30027"
+msgid "{0} new"
+msgstr ""
+
+msgctxt "#30028"
+msgid "{0} in all"
+msgstr ""
+
+msgctxt "#30029"
+msgid "Searching for devices on the network…"
+msgstr ""
+
+msgctxt "#30030"
+msgid "No device yet. Search again looks for them."
+msgstr ""
+
+msgctxt "#30031"
+msgid "No device online."
+msgstr ""
+
+msgctxt "#30032"
+msgid "No new device. A device that joins the network shows here until you mark it as known."
+msgstr ""
+
+msgctxt "#30033"
+msgid "No device offline."
+msgstr ""
+
+msgctxt "#30034"
+msgid "No network. Connect this device to the Wi-Fi or to a cable."
+msgstr ""
+
+msgctxt "#30035"
+msgid "The search failed: {0}"
+msgstr ""
+
+msgctxt "#30040"
+msgid "Online"
+msgstr ""
+
+msgctxt "#30041"
+msgid "Seen just now"
+msgstr ""
+
+msgctxt "#30042"
+msgid "Seen {0} min ago"
+msgstr ""
+
+msgctxt "#30043"
+msgid "Seen {0} h ago"
+msgstr ""
+
+msgctxt "#30044"
+msgid "Seen yesterday"
+msgstr ""
+
+msgctxt "#30045"
+msgid "Seen {0} days ago"
+msgstr ""
+
+msgctxt "#30046"
+msgid "NEW"
+msgstr ""
+
+msgctxt "#30047"
+msgid "Private address"
+msgstr ""
+
+msgctxt "#30050"
+msgid "Router"
+msgstr ""
+
+msgctxt "#30051"
+msgid "This device"
+msgstr ""
+
+msgctxt "#30052"
+msgid "Phone"
+msgstr ""
+
+msgctxt "#30053"
+msgid "Tablet"
+msgstr ""
+
+msgctxt "#30054"
+msgid "Computer"
+msgstr ""
+
+msgctxt "#30055"
+msgid "TV or streaming box"
+msgstr ""
+
+msgctxt "#30056"
+msgid "Speaker"
+msgstr ""
+
+msgctxt "#30057"
+msgid "Printer"
+msgstr ""
+
+msgctxt "#30058"
+msgid "Camera"
+msgstr ""
+
+msgctxt "#30059"
+msgid "Game console"
+msgstr ""
+
+msgctxt "#30060"
+msgid "Network storage"
+msgstr ""
+
+msgctxt "#30061"
+msgid "Smart home"
+msgstr ""
+
+msgctxt "#30062"
+msgid "Unknown device"
+msgstr ""
+
+msgctxt "#30070"
+msgid "Maker"
+msgstr ""
+
+msgctxt "#30071"
+msgid "IP address"
+msgstr ""
+
+msgctxt "#30072"
+msgid "MAC address"
+msgstr ""
+
+msgctxt "#30073"
+msgid "First seen"
+msgstr ""
+
+msgctxt "#30074"
+msgid "Last seen"
+msgstr ""
+
+msgctxt "#30075"
+msgid "Latency"
+msgstr ""
+
+msgctxt "#30076"
+msgid "Model"
+msgstr ""
+
+msgctxt "#30077"
+msgid "Services"
+msgstr ""
+
+msgctxt "#30078"
+msgid "{0} (private)"
+msgstr ""
+
+msgctxt "#30079"
+msgid "Online now"
+msgstr ""
+
+msgctxt "#30080"
+msgid "{0} ms"
+msgstr ""
+
+msgctxt "#30081"
+msgid "None found"
+msgstr ""
+
+msgctxt "#30082"
+msgid "Unknown"
+msgstr ""
+
+msgctxt "#30083"
+msgid "Hidden by a private address"
+msgstr ""
+
+msgctxt "#30090"
+msgid "Rename"
+msgstr ""
+
+msgctxt "#30091"
+msgid "Mark as known"
+msgstr ""
+
+msgctxt "#30092"
+msgid "Unmark as known"
+msgstr ""
+
+msgctxt "#30093"
+msgid "Test again"
+msgstr ""
+
+msgctxt "#30094"
+msgid "Wake up"
+msgstr ""
+
+msgctxt "#30095"
+msgid "Forget"
+msgstr ""
+
+msgctxt "#30100"
+msgid "Name of the device"
+msgstr ""
+
+msgctxt "#30101"
+msgid "Forget {0}? It shows again, as new, when it is found on the network."
+msgstr ""
+
+msgctxt "#30102"
+msgid "{0} answered"
+msgstr ""
+
+msgctxt "#30103"
+msgid "{0} did not answer. It may be off or asleep."
+msgstr ""
+
+msgctxt "#30104"
+msgid "Wake-up sent to {0}. If it accepts Wake-on-LAN, it comes online in a minute or so."
+msgstr ""
+
+msgctxt "#30110"
+msgid "New device on the network: {0}"
+msgstr ""
+
+msgctxt "#30111"
+msgid "{0} new devices on the network: {1}"
+msgstr ""
+
+msgctxt "#30120"
+msgid "Configuration page (web)"
+msgstr ""
+
+msgctxt "#30121"
+msgid "File sharing"
+msgstr ""
+
+msgctxt "#30122"
+msgid "SSH (remote access)"
+msgstr ""
+
+msgctxt "#30123"
+msgid "AirPlay"
+msgstr ""
+
+msgctxt "#30124"
+msgid "Printer"
+msgstr ""
+
+msgctxt "#30125"
+msgid "Camera (RTSP)"
+msgstr ""
+
+msgctxt "#30126"
+msgid "Chromecast"
+msgstr ""
+
+msgctxt "#30127"
+msgid "Kodi"
+msgstr ""
+
+msgctxt "#30128"
+msgid "Spotify Connect"
+msgstr ""
+
+msgctxt "#30129"
+msgid "Apple Home (HomeKit)"
+msgstr ""
+
+msgctxt "#30200"
+msgid "General"
+msgstr ""
+
+msgctxt "#30201"
+msgid "Search the network in the background"
+msgstr ""
+
+msgctxt "#30202"
+msgid "Off"
+msgstr ""
+
+msgctxt "#30203"
+msgid "Every 5 minutes"
+msgstr ""
+
+msgctxt "#30204"
+msgid "Every 10 minutes"
+msgstr ""
+
+msgctxt "#30205"
+msgid "Every 30 minutes"
+msgstr ""
+
+msgctxt "#30206"
+msgid "Notify when a new device joins the network"
+msgstr ""

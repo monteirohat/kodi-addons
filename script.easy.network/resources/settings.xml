@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<settings version="1">
+  <section id="script.easy.network">
+    <category id="general" label="30200">
+      <group id="1">
+        <setting id="interval" type="integer" label="30201">
+          <level>0</level>
+          <default>10</default>
+          <constraints>
+            <options>
+              <option label="30202">0</option>
+              <option label="30203">5</option>
+              <option label="30204">10</option>
+              <option label="30205">30</option>
+            </options>
+          </constraints>
+          <control type="list" format="string" />
+        </setting>
+        <setting id="notify" type="boolean" label="30206">
+          <level>0</level>
+          <default>true</default>
+          <dependencies>
+            <dependency type="enable" operator="!is" setting="interval">0</dependency>
+          </dependencies>
+          <control type="toggle" />
+        </setting>
+      </group>
+    </category>
+  </section>
+</settings>

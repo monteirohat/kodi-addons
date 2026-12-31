@@ -1,0 +1,27 @@
+<?xml version='1.0' encoding='utf-8'?>
+<addon id="script.easy.network" name="Easy Network" version="1.0.0" provider-name="Monteiro">
+  <requires>
+    <import addon="xbmc.python" version="3.0.1" />
+  </requires>
+  <extension point="xbmc.python.script" library="default.py">
+    <provides>executable</provides>
+  </extension>
+  <extension point="xbmc.service" library="service.py" />
+  <extension point="xbmc.addon.metadata">
+    <summary lang="en_GB">Every device of your home network, for the remote control</summary>
+    <summary lang="pt_BR">Todos os aparelhos da sua rede de casa, pelo controle remoto</summary>
+    <description lang="en_GB">Easy Network shows the devices of your home network in the design of the Monteiro add-ons: phones, computers, TVs and TV boxes, speakers, printers, cameras, game consoles and smart home devices, each with the icon of its kind, its name, its maker, its address and whether it is online. Names come from what the devices tell about themselves on the network, and from the router. The devices online come first, the new ones are marked NEW until you mark them as known, and the ones that left stay with the time they were last seen. OK on a device opens its details, with its addresses, latency and services, as a web page, file sharing or AirPlay, and buttons to rename it, mark it as known, test it again, wake it up by Wake-on-LAN or forget it. A service looks at the network every few minutes, lightly while something plays, and tells when a new device joins it, after the video ends. With the Monteiro skin, Network on the home screen opens Easy Network and shows how many devices are online. With Easy AI, an AI assistant, as Claude or ChatGPT, can tell which devices are on the network and which are new, search it again, and show a device on the TV.</description>
+    <description lang="pt_BR">O Easy Network mostra os aparelhos da sua rede de casa no visual dos add-ons Monteiro: celulares, computadores, TVs e TV boxes, caixas de som, impressoras, câmeras, videogames e aparelhos de casa inteligente, cada um com o ícone do seu tipo, o nome, o fabricante, o endereço e se está online. Os nomes vêm do que os aparelhos dizem de si na rede e do roteador. Os aparelhos online vêm primeiro, os novos ficam marcados como NOVO até você marcá-los como conhecidos, e os que saíram ficam com a hora em que foram vistos por último. O OK num aparelho abre os detalhes, com os endereços, a latência e os serviços, como página web, compartilhamento de arquivos ou AirPlay, e botões para renomear, marcar como conhecido, testar de novo, acordar por Wake-on-LAN ou esquecer. Um serviço olha a rede a cada poucos minutos, de leve enquanto algo toca, e avisa quando um aparelho novo entra nela, depois que o vídeo acaba. Com o skin Monteiro, Rede na tela inicial abre o Easy Network e mostra quantos aparelhos estão online. Com o Easy AI, um assistente de IA, como o Claude ou o ChatGPT, pode dizer quais aparelhos estão na rede e quais são novos, procurar de novo e mostrar um aparelho na TV.</description>
+    <platform>linux</platform>
+    <license>MIT</license>
+    <website>https://github.com/monteirohat/kodi-addons</website>
+    <source>https://github.com/monteirohat/kodi-addons/tree/main/script.easy.network</source>
+    <news>1.0.0 - First release.</news>
+    <assets>
+      <icon>resources/icon.png</icon>
+      <fanart>resources/fanart.jpg</fanart>
+      <screenshot>resources/screenshots/screenshot-01.jpg</screenshot>
+      <screenshot>resources/screenshots/screenshot-02.jpg</screenshot>
+    </assets>
+  </extension>
+</addon>

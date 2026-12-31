@@ -1,0 +1,47 @@
+{
+ "version": 1,
+ "tools": [
+  {
+   "name": "network_devices",
+   "title": "Devices on the network",
+   "description": "The devices of the home network that Easy Network knows, from its last search, without waiting: for each one its name, its kind (phone, TV, printer, camera and so on) and maker in the language of Kodi, its IP address, its hardware address, whether it is online now or when it was last seen, whether it is new (not yet marked as known by the user), and its services, as a web page, file sharing or AirPlay. Online devices come first. It gives the network, the router, when the network was last searched and how many devices are online and new. Use it for questions about what is on the network, which devices are new or whether a device is connected.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "filter": {"type": "string", "enum": ["all", "online", "new", "offline"], "default": "all", "description": "Which devices: all, online now, new (not marked as known), or offline."},
+     "limit": {"type": "integer", "minimum": 1, "maximum": 200, "default": 50, "description": "How many devices to give at most."}
+    },
+    "additionalProperties": false
+   },
+   "annotations": {"readOnlyHint": true, "idempotentHint": true},
+   "timeout": 60
+  },
+  {
+   "name": "network_scan",
+   "title": "Search the network",
+   "description": "Search the home network now, which takes about 10 seconds, and tell what was found: the devices online, the new ones that appeared since the last search, and the counts. While a video or music plays, the search does not check the services of the devices, so as not to disturb it. Use it when the user asks to search or check the network again; for a question about the devices, network_devices is enough.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+   },
+   "annotations": {"idempotentHint": true},
+   "timeout": 90
+  },
+  {
+   "name": "network_open",
+   "title": "Show the network",
+   "description": "Show Easy Network on the TV, opening it when it is closed: the list of devices, all of them or only the online, new or offline ones, or the screen of one device, named by its name, IP address or hardware address, with its details and services. It returns at once, and the TV shows the screen a moment later. Back on the remote returns from the screen of a device to the list, and then closes Easy Network. To answer a question about the devices, network_devices is enough; use this one when the user asks to see it.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "device": {"type": "string", "maxLength": 80, "description": "The name, IP address or hardware address of a device to show. Without it, the list shows."},
+     "filter": {"type": "string", "enum": ["all", "online", "new", "offline"], "default": "all", "description": "Without device: which devices the list shows."}
+    },
+    "additionalProperties": false
+   },
+   "annotations": {"idempotentHint": true},
+   "timeout": 30
+  }
+ ]
+}
